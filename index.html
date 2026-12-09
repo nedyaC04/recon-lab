@@ -82,6 +82,13 @@ main.two{max-width:1280px}
 #list.none{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:0 12px}
 .side section:last-child{display:flex;flex-direction:column}.side section:last-child canvas{margin:auto}
 #p-train{grid-template-columns:minmax(0,1fr);max-width:860px;margin:auto}#p-train>div{display:block}#p-train>div>section:last-child{margin-bottom:16px}
+.chip{display:inline-block;font:500 clamp(18px,3vw,26px)/1.3 var(--mono);padding:4px 11px;margin:3px;border-radius:12px;background:rgba(var(--wr),.55);border:1px solid var(--edge);transition:opacity .2s,background .2s,transform .2s}
+.chip.done{opacity:.4}.chip.now{background:color-mix(in srgb,var(--a1) 75%,transparent);transform:translateY(-2px)}.chip.bad{background:color-mix(in srgb,var(--a2) 85%,transparent);border-color:var(--bad)}.chip.good{border-color:var(--ok)}
+#dalg{font:inherit;text-align:center;margin:14px 0 6px}#dbar{height:6px;border-radius:6px;background:rgba(var(--wr),.5);overflow:hidden;margin:6px auto;max-width:420px}#dbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--a1),var(--a2));transition:width .15s}
+#dsent{text-align:center;min-height:20px}#parts button{position:relative;overflow:hidden}#parts u{position:absolute;left:0;bottom:0;height:3px;background:var(--ac);opacity:.7;text-decoration:none}
+#dread .rd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:4px 0}#dread .rd b{min-width:92px;font-size:13px}#dread .verdict{margin:8px 0;font-weight:700}#dtrace{width:100%;margin-top:8px;border-radius:14px;background:rgba(var(--wr),.4);border:1px solid var(--edge)}
+.lr{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;gap:10px;align-items:center;margin:5px 0;font-size:13px}.lb{height:10px;border-radius:6px;background:rgba(var(--wr),.5);position:relative;overflow:hidden}.lb i{position:absolute;top:0;bottom:0;border-radius:6px}.lb .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--dim);opacity:.5}
+.cmp{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:13px}.cmp .lb{flex:1}.cmp .lb i{left:0}
 </style></head><body>
 <noscript><p style="padding:24px;font:16px system-ui">Recon Lab needs JavaScript.</p></noscript>
 <header><h1>Recon Lab</h1><nav aria-label="Pages"><button data-page="solve" aria-current="page">Solve</button><button data-page="train">Train</button><button data-page="settings">Settings</button></nav>
@@ -111,9 +118,12 @@ main.two{max-width:1280px}
 </main>
 <main id="p-train" class="two" hidden>
 <div><section><h2>Training drills</h2><div class="dim">Short, known sequences. Each part trains only its own settings.</div><div id="parts" class="row" style="display:grid"></div></section>
-<section id="drillbox"><div class="rhead"><h2 id="dname"></h2><div id="dcount" class="dim"></div></div><div id="dtip" class="dim"></div><div id="dalg"></div><div id="dmsg" role="status"></div>
+<section id="drillbox"><div class="rhead"><h2 id="dname"></h2><div id="dcount" class="dim"></div></div><div id="dtip" class="dim"></div>
+<div id="dalg" aria-live="polite"></div><div id="dbar" aria-hidden="true"><i></i></div><div id="dsent" class="dim"></div><div id="dmsg" role="status"></div>
 <div id="livehome-train"></div>
-<div class="row mid"><button class="pri" id="bRep">Start rep (space)</button><button id="bSkip">Skip</button><button id="bUndoRep">Delete last rep</button><button id="bClearPart">Clear this part</button></div></section></div>
+<div class="row mid"><button class="pri" id="bRep">Start rep (space)</button><button id="bCancel" hidden>Cancel rep</button><button id="bSkip">Skip</button><button id="bUndoRep">Delete last rep</button><button id="bClearPart">Clear this part</button></div></section>
+<section id="dresult" hidden><h2>Last rep</h2><div id="dread"></div><canvas id="dtrace" width="760" height="230"></canvas><div id="dtracenote" class="dim"></div></section>
+<section id="dlearn"><h2 id="dlearnh">What this drill teaches it</h2><div id="dlearnbody"></div></section></div>
 <div><section><h2>What it has learned</h2><div id="learned"></div></section></div></main>
 <main id="p-settings" class="two" hidden>
 <div><section><h2>Camera</h2><div class="dim">Finds your cube by its colours, only to work out rotations. Video stays in this page and is not saved.</div>
@@ -1091,45 +1101,116 @@ const DRILLS={
  doubles:{name:'Double turns',tip:'Turn at your normal solving speed.',algs:["R U2 R'","U2 R2 F2","R2 U R2","F U2 F'","U R U R","U2 F U2"]},
  f2l:{name:'F2L pairs',tip:'Pair inserts, with the rotations you would use.',stage:'f2l',algs:["R U R'","y U' L' U L","y' R U' R'","y R' U R","U' R U R' U R U' R'","d R' U' R","y' R' U' R U R' U' R","R U' R' d R' U R","y L' U' L"]},
  lastlayer:{name:'Last layer',tip:'Your OLL and PLL algorithms.',stage:'ll',algs:["R U R' U R U2 R'","R U R' U' R' F R F'","F R U R' U' F'","R U R' U' R' F R2 U' R' U' R U R' F'","M2 U M U2 M' U M2","r U R' U' r' F R F'","R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"]}};
-let part='rotations',turnIndex={},rep_=null,repTimer=null;
+let part='rotations',turnIndex={},rep_=null,repTimer=null,lastRep=null;
 const drillAlgs=p=>p==='lastlayer'?[...new Set([...E.parseUserAlgs(model.algs).map(a=>a.tokens.join(' ')),...DRILLS[p].algs])]:DRILLS[p].algs;
 const repsOf=p=>model.drills.filter(d=>d.part===p);
 const drillAlg=()=>{const l=drillAlgs(part);return l[(turnIndex[part]??repsOf(part).length)%l.length];};
-function paintDrills(){$('parts').innerHTML=Object.entries(DRILLS).map(([k,d])=>{const n=repsOf(k).length,i=model.drillInfo[k];return '<button data-part="'+k+'" aria-pressed="'+(k===part)+'">'+d.name+'<small>'+(n?n+' reps'+(i?', reads '+i.after+' of '+i.n:''):'No reps yet')+'</small></button>';}).join('');
-  $('dname').textContent=DRILLS[part].name;$('dtip').textContent=DRILLS[part].tip+' Hold white up, green front, press Start, then do exactly this:';$('dalg').textContent=drillAlg();
-  $('dcount').textContent=repsOf(part).length+' saved';$('bRep').textContent=rep_?'Cancel rep (space)':'Start rep (space)';}
+const rawNeed=t=>E.simulate([t]).moves.length,isRot=t=>/^[xyz]/.test(t);
+const chip=(t,c='')=>'<span class="chip '+c+'">'+esc(t)+'</span>';
+function paintTarget(){const toks=drillAlg().split(' ');let cum=0;const ends=toks.map(t=>cum+=rawNeed(t)),n=rep_?rep_.moves.length:-1;
+  const done=toks.map((t,i)=>n>=0&&(isRot(t)?n>ends[i]||(rep_&&n>=ends.at(-1)):n>=ends[i])),cur=done.indexOf(false);
+  $('dalg').innerHTML=toks.map((t,i)=>chip(t,done[i]?'done':rep_&&i===cur?'now':'')).join('');
+  $('dbar').firstChild.style.width=rep_?Math.min(100,100*n/Math.max(1,rep_.need))+'%':'0';}
+function paintDrills(){$('parts').innerHTML=Object.entries(DRILLS).map(([k,d])=>{const n=repsOf(k).length,i=model.drillInfo[k];return '<button data-part="'+k+'" aria-pressed="'+(k===part)+'">'+d.name+'<small>'+(n?n+' reps'+(i?', reads '+i.after+' of '+i.n+' exactly':''):'No reps yet')+'</small><u style="width:'+Math.min(100,n*10)+'%"></u></button>';}).join('');
+  $('dname').textContent=DRILLS[part].name;$('dtip').textContent=DRILLS[part].tip+' Hold the cube any way you like, press Start, then do exactly this:';
+  $('dcount').textContent=repsOf(part).length+' saved, 10 is a good start';paintTarget();
+  $('dsent').textContent=rep_?'The cube sent: '+(rep_.moves.map(x=>x.m).join('  ')||'nothing yet'):lastRep&&lastRep.part===part?'Last rep, the cube sent: '+lastRep.sent.join('  '):'';
+  $('bRep').textContent=!rep_?'Start rep (space)':rep_.moves.length?'Finish rep (space)':'Waiting for your first turn';$('bCancel').hidden=!rep_;
+  paintResult();paintLearn();}
 const dsay=(t,k='')=>{$('dmsg').textContent=t;$('dmsg').className=k;};
 function cancelRep(){clearTimeout(repTimer);rep_=null;paintDrills();}
-function startRep(){if(rep_){cancelRep();dsay('Rep cancelled');return;}
+function startRep(){if(rep_){if(rep_.moves.length)finishRep();else{cancelRep();dsay('Rep cancelled');}return;}
   if(!conn){dsay('Connect the cube first','bad');return;}
   const fresh=lastQ&&recent.length&&Date.now()-recent.at(-1).at<800;
-  if(!fresh&&(part==='rotations'||part==='wide')){dsay('This drill needs the gyro, and no readings are arriving','bad');return;}
-  if(lastQ)home=lastQ.slice();const target=drillAlg().split(' ');
-  rep_={part,target,need:E.simulate(target).moves.length,moves:[],gyro:fresh?[[Date.now()-400,...lastQ]]:[],home:home&&home.slice()};dsay('Go');paintDrills();}
-function drillMove(m,local,ct){if(!rep_)return;rep_.moves.push({m,local,ct});dsay(rep_.moves.length+' of '+rep_.need+' turns');
-  clearTimeout(repTimer);if(rep_.moves.length>=rep_.need)repTimer=setTimeout(finishRep,450);}
-async function finishRep(){const r=rep_;rep_=null;if(!r)return;const moves=timestamps(r.moves),t0=moves[0].t,stage=DRILLS[r.part].stage;
-  const s={id:Date.now(),part:r.part,drill:true,stage,moves:moves.map(x=>({m:x.m,t:x.t-t0})),gyro:r.gyro.map(g=>[Math.round(g[0]-t0),...g.slice(1)]),home:r.home,axes:model.axes,final:r.target};
-  // accept it only if the sensors could really have come from those moves
-  const fit=E.decode(s.moves,E.gyroTrack(s.gyro,s.home,s.axes),model.cfg,{target:s.final,stage});
-  if(!fit){dsay('The turns did not match. Try that one again.','bad');paintDrills();return;}
-  const off=((fit.feats.gyroPre||0)+(fit.feats.gyroPost||0))/(2*s.moves.length);
-  if(s.gyro.length&&off>.4){dsay('The turns matched but the gyro saw a different grip. Check Set grip and try again.','bad');paintDrills();return;}
-  model.drills.push(s);const mine=repsOf(r.part);if(mine.length>200)model.drills.splice(model.drills.indexOf(mine[0]),1);
-  turnIndex[r.part]=(turnIndex[r.part]??mine.length-1)+1;await saveModel();dsay('Saved','ok');paintDrills();trainDrill(r.part);}
+  if(!fresh&&(part==='rotations'||part==='wide')){dsay('This drill needs the gyro, and no readings are arriving. Twist a face to wake the cube.','bad');return;}
+  const target=drillAlg().split(' ');
+  rep_={part,target,need:E.simulate(target).moves.length,moves:[],gyro:fresh?[[Date.now()-400,...lastQ]]:[],home:lastQ&&lastQ.slice()};dsay('Go');paintDrills();}
+function drillMove(m,local,ct){if(!rep_)return;rep_.moves.push({m,local,ct});dsay('');paintDrills();
+  clearTimeout(repTimer);repTimer=setTimeout(finishRep,rep_.moves.length>=rep_.need?450:3000);}
+const agreement=(s,fit)=>{if(!fit||(s.gyro||[]).length<2)return null;const m=((fit.feats.gyroPre||0)+(fit.feats.gyroPost||0))/(2*Math.max(1,s.moves.length));return Math.max(0,Math.round(100*(1-m)));};
+const readOf=(s,track)=>E.interpret(s.moves,track,model.cfg,{stage:s.stage,algs:E.parseUserAlgs(model.algs),w:drillWeights()});
+async function finishRep(){clearTimeout(repTimer);const r=rep_;rep_=null;if(!r||!r.moves.length){paintDrills();return;}
+  const moves=timestamps(r.moves),t0=moves[0].t,stage=DRILLS[r.part].stage;
+  // the grip held just before the first turn is the starting orientation
+  let home=r.home;for(const g of r.gyro)if(g[0]<=moves[0].t-100)home=g.slice(1);
+  const s={id:Date.now(),part:r.part,drill:true,stage,moves:moves.map(x=>({m:x.m,t:x.t-t0})),gyro:r.gyro.map(g=>[Math.round(g[0]-t0),...g.slice(1)]),home,axes:model.axes,final:r.target};
+  const track=E.gyroTrack(s.gyro,s.home,s.axes),sent=r.moves.map(x=>x.m);
+  let fit=null;try{fit=E.decode(s.moves,track,model.cfg,{target:s.final,stage,algs:E.parseUserAlgs(model.algs)});}catch(e){note(e.message);}
+  const read=readOf(s,track).map(x=>x.tok);
+  lastRep={s,part:r.part,sent,fit,read,after:null,agree:agreement(s,fit),need:r.need};
+  if(!fit){dsay('Not saved: the cube sent '+sent.length+' turns and this drill needs '+r.need+', or they were not these moves. Try again.','bad');paintDrills();return;}
+  s.agree=lastRep.agree;model.drills.push(s);const mine=repsOf(r.part);if(mine.length>200)model.drills.splice(model.drills.indexOf(mine[0]),1);
+  turnIndex[r.part]=(turnIndex[r.part]??mine.length-1)+1;await saveModel();
+  dsay(read.join(' ')===s.final.join(' ')?'Saved. It already read this one correctly.':'Saved. It misread this one, so it is learning from it now.','ok');paintDrills();trainDrill(r.part);}
 let drilling=new Set(),drillAgain=new Set();
 function trainDrill(p){if(drilling.has(p)){drillAgain.add(p);return;}
   const algs=E.parseUserAlgs(model.algs),samples=repsOf(p).slice(-60).map(s=>({...s,algs}));
   const done=()=>{drilling.delete(p);if(drillAgain.delete(p))trainDrill(p);};
   if(!samples.length){delete model.drillW[p];delete model.drillInfo[p];saveModel();paintDrills();learnNow(false);return;}
-  drilling.add(p);
-  try{inWorker('let cfg=d.cfg,r;if(d.part==="doubles"){let best=-1;for(const doubleMs of [cfg.doubleMs||280,200,360,450]){const t=Engine.trainPart(d.part,d.samples,{...cfg,doubleMs});if(t.after>best){best=t.after;r={...t,doubleMs};}}}else r=Engine.trainPart(d.part,d.samples,cfg);postMessage(r);',
-    {part:p,samples,cfg:model.cfg},async r=>{model.drillW[p]=r.w;model.drillInfo[p]={before:r.before,after:r.after,n:r.n};if(r.doubleMs)model.cfg={...model.cfg,doubleMs:r.doubleMs};await saveModel();paintDrills();done();learnNow(false);},
-    m=>{dsay('Training failed: '+m,'bad');done();});}catch(e){done();dsay('Background training unavailable','bad');}}
+  drilling.add(p);paintLearn();
+  const body='let cfg=d.cfg,r,patch=null,timing=null;'+
+   'const mism=c=>{let e=0,n=0;for(const s of d.samples){if((s.gyro||[]).length<2)continue;n++;const f=Engine.decode(s.moves,Engine.gyroTrack(s.gyro,s.home,s.axes),c,{target:s.final,stage:s.stage,algs:s.algs});'+
+   'e+=f?((f.feats.gyroPre||0)+(f.feats.gyroPost||0))/(2*Math.max(1,s.moves.length)):1;}return n?e/n:0;};'+
+   'if(d.part==="rotations"||d.part==="wide"){const e0=mism(cfg);let bc=cfg,be=e0;for(const lagMs of [30,60,100,150,220])for(const preMs of [100,160,240]){const c={...cfg,lagMs,preMs},e=mism(c);if(e<be-.002){be=e;bc=c;}}'+
+   'patch={lagMs:bc.lagMs??60,preMs:bc.preMs??160};timing={lagMs:patch.lagMs,preMs:patch.preMs,e0,e1:be};cfg=bc;}'+
+   'if(d.part==="doubles"){let best=-1;for(const doubleMs of [cfg.doubleMs||280,200,360,450]){const t=Engine.trainPart(d.part,d.samples,{...cfg,doubleMs});if(t.after>best){best=t.after;r=t;patch={doubleMs};}}}'+
+   'else r=Engine.trainPart(d.part,d.samples,cfg);postMessage({...r,patch,timing});';
+  try{inWorker(body,{part:p,samples,cfg:model.cfg},async r=>{
+      const old=model.drillInfo[p];model.drillW[p]=r.w;if(r.patch)model.cfg={...model.cfg,...r.patch};
+      model.drillInfo[p]={before:r.before,after:r.after,n:r.n,timing:r.timing||null,doubleMs:r.patch?.doubleMs??null,hist:[...(old?.hist||[]),r.after/r.n].slice(-40)};
+      await saveModel();
+      if(lastRep&&lastRep.part===p){const track=E.gyroTrack(lastRep.s.gyro,lastRep.s.home,lastRep.s.axes);lastRep.after=readOf(lastRep.s,track).map(x=>x.tok);}
+      paintDrills();done();learnNow(false);},
+    m=>{dsay('Training failed: '+m,'bad');done();paintLearn();});}catch(e){done();dsay('Background training unavailable','bad');}}
+// ---- what the last rep looked like, and what it has learned
+const sameToks=(a,b)=>a.join(' ')===b.join(' ');
+function readRow(label,toks,target){let bad=new Set();if(!sameToks(toks,target)){for(const h of E.diff(toks,target))for(let i=0;i<h.from.length;i++)bad.add(h.at+i);if(!bad.size)toks.forEach((t,i)=>bad.add(i));}
+  return '<div class="rd"><b>'+label+'</b><span>'+toks.map((t,i)=>chip(t,bad.has(i)?'bad':'good')).join('')+'</span></div>';}
+function paintResult(){const L=lastRep&&lastRep.part===part?lastRep:null;$('dresult').hidden=!L;if(!L)return;
+  const t=L.s.final,ok=sameToks(L.read,t);let h='<div class="rd"><b>You did</b><span>'+t.map(x=>chip(x)).join('')+'</span></div>'+readRow('It read',L.read,t);
+  if(L.after&&!ok)h+=readRow('Now it reads',L.after,t);
+  const verdict=!L.fit?'<span class="bad">Not saved. The cube sent '+L.sent.length+' turns ('+esc(L.sent.join(' '))+') and these moves need '+L.need+'.</span>':ok?'<span class="ok">Read correctly. This rep reinforces it.</span>':!L.after?'<span class="dim">It misread this one. Learning from it…</span>':sameToks(L.after,t)?'<span class="ok">It misread this one, and after learning from it, it now reads it correctly.</span>':'<span class="bad">Still misread after learning from it. A few more reps of this drill will help.</span>';
+  h+='<div class="verdict">'+verdict+'</div>';
+  if(L.agree!=null)h+='<div class="cmp"><span>Gyro match</span><span class="lb"><i style="width:'+L.agree+'%;background:'+(L.agree>=70?'var(--ok)':'var(--bad)')+'"></i></span><b>'+L.agree+'%</b></div>';
+  $('dread').innerHTML=h;
+  $('dtracenote').textContent=L.s.gyro.length>1?'The line is how far the cube has turned from where you started. Ticks are the turns the cube reported. Labels are the rotations it decided you made, so each rotation should sit on a bump.':'No gyro readings arrived for this rep, so only the turns were used.';
+  traceDraw(L);}
+function traceDraw(L){const c=$('dtrace'),g=c.getContext('2d'),s=L.s,W=c.width,H=c.height;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);if(s.gyro.length<2)return;
+  const hm=s.home,ang=q=>{const d=Math.abs(q[0]*hm[0]+q[1]*hm[1]+q[2]*hm[2]+q[3]*hm[3]);return 2*Math.acos(Math.min(1,d))*180/Math.PI;};
+  const last=s.moves.at(-1).t,t0=Math.min(s.gyro[0][0],-200),t1=last+500,X=t=>40+(W-60)*(t-t0)/(t1-t0),pts=s.gyro.map(q=>[q[0],ang(q.slice(1))]),top=Math.max(100,...pts.map(p=>p[1])),Y=a=>H-34-(H-70)*a/top;
+  g.font='12px system-ui,sans-serif';g.fillStyle=T.dim;g.strokeStyle=T.dim;g.globalAlpha=.35;
+  for(const a of [0,90,180].filter(a=>a<=top)){g.beginPath();g.moveTo(40,Y(a));g.lineTo(W-10,Y(a));g.stroke();g.globalAlpha=1;g.fillText(a+'°',6,Y(a)+4);g.globalAlpha=.35;}
+  g.globalAlpha=1;g.setLineDash([3,4]);s.moves.forEach(m=>{g.strokeStyle=T.dim;g.globalAlpha=.5;g.beginPath();g.moveTo(X(m.t),20);g.lineTo(X(m.t),H-30);g.stroke();g.globalAlpha=1;g.fillStyle=T.dim;g.fillText(m.m,X(m.t)-6,H-14);});g.setLineDash([]);
+  g.strokeStyle=T.ac;g.lineWidth=3;g.lineJoin='round';g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](X(p[0]),Y(p[1])));g.stroke();
+  const rots=(L.fit?L.fit.list:[]).filter(x=>/^[xyz]/.test(x.tok));g.font='bold 13px system-ui,sans-serif';
+  rots.forEach(r=>{let at=r.t,bj=0;const prev=s.moves.filter(m=>m.t<r.t).at(-1),lo=prev?prev.t:t0;for(let k=1;k<pts.length;k++){if(pts[k][0]<lo-150||pts[k][0]>r.t+150)continue;const j=Math.abs(pts[k][1]-pts[k-1][1]);if(j>bj){bj=j;at=pts[k][0];}}const x=X(at),w=g.measureText(r.tok).width+14;g.fillStyle=T.ac;g.beginPath();g.roundRect?g.roundRect(x-w/2,4,w,20,10):g.rect(x-w/2,4,w,20);g.fill();g.fillStyle=T.bg;g.fillText(r.tok,x-w/2+7,19);});}
+const PH={cross:'the cross',f2l:'F2L','ll':'the last layer','*':'any stage'};
+function human(k){const p=k.split('|');
+  if(k==='gyroPre'||k==='gyroPost')return 'Trusting the gyro '+(k==='gyroPre'?'before':'after')+' a turn';
+  if(p[0]==='m')return "Turns of '"+p[1]+"' in "+(PH[p[2]]||p[2]);
+  if(p[0]==='r')return (p[1]==='multi'?'Double rotations':"Rotation '"+p[1]+"'")+' in '+(PH[p[2]]||p[2]);
+  if(p[0]==='rp')return "Rotation '"+p[1]+"' after a "+p[2]+' pause';
+  if(p[0]==='r0')return "Opening rotation '"+p[1]+"'";
+  if(p[0]==='u'||p[0]==='n')return ({face:'Face turns',face2:'Double face turns',wide:'Wide turns',wide2:'Double wide turns',slice:'Slice turns',slice2:'Double slice turns'}[p[1]]||p[1])+' after a '+p[2]+' pause';
+  if(p[0]==='alg')return 'Recognising '+p[1]+' algorithms';
+  if(p[0]==='slot')return 'Pair slot '+p[1];
+  return k;}
+function paintLearn(){const i=model.drillInfo[part],n=repsOf(part).length,B=$('dlearnbody');$('dlearnh').textContent='What '+DRILLS[part].name.toLowerCase()+' has taught it';
+  if(!n){B.innerHTML='<div class="dim">Do a few reps. Each one is checked against what the app would have guessed, and the settings for this part are adjusted until it guesses right.</div>';return;}
+  if(!i){B.innerHTML='<div class="dim">Learning from '+n+' rep'+(n>1?'s':'')+'…</div>';return;}
+  const pct=x=>Math.round(100*x/i.n);let h='<div class="cmp"><span style="width:92px">Before</span><span class="lb"><i style="width:'+pct(i.before)+'%;background:var(--a2)"></i></span><b>'+i.before+' of '+i.n+'</b></div>'+
+   '<div class="cmp"><span style="width:92px">After</span><span class="lb"><i style="width:'+pct(i.after)+'%;background:var(--ok)"></i></span><b>'+i.after+' of '+i.n+'</b></div><div class="dim">Reps it reads exactly right, without being told the answer.</div>';
+  if(i.hist&&i.hist.length>2)h+='<svg viewBox="0 0 200 44" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Accuracy after each training run"><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="'+i.hist.map((v,k)=>(4+192*k/(i.hist.length-1)).toFixed(1)+','+(40-36*v).toFixed(1)).join(' ')+'"/></svg><div class="dim">Accuracy after each training run</div>';
+  const T2=i.timing;if(T2)h+='<p>Gyro timing: it now looks '+T2.preMs+' ms before and '+T2.lagMs+' ms after each turn'+(T2.e1<T2.e0-.01?', which cut the gyro disagreement from '+Math.round(100*T2.e0)+'% to '+Math.round(100*T2.e1)+'%.':'.')+'</p>';
+  if(i.doubleMs)h+='<p>A repeated turn within '+i.doubleMs+' ms counts as one double turn.</p>';
+  const w=Object.entries(model.drillW[part]||{}).filter(([k,v])=>Math.abs(v)>.05).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,6);
+  if(w.length){const mx=Math.max(...w.map(x=>Math.abs(x[1])));h+='<h2 style="margin-top:14px">Biggest changes</h2>'+w.map(([k,v])=>'<div class="lr"><span>'+esc(human(k))+'</span><span class="lb"><span class="mid"></span><i style="'+(v<0?'right:50%;width:'+(50*-v/mx)+'%;background:var(--ok)':'left:50%;width:'+(50*v/mx)+'%;background:var(--a2)')+'"></i></span><span class="dim">'+(v<0?'favours':'avoids')+'</span></div>').join('')+'<div class="dim">Green means it now prefers reading it that way. Pink means it avoids it.</div>';}
+  else h+='<div class="dim">Nothing needed changing so far. The built-in settings already read these correctly.</div>';
+  B.innerHTML=h;}
 $('parts').onclick=e=>{const b=e.target.closest('button');if(!b)return;cancelRep();part=b.dataset.part;dsay('');paintDrills();};
-$('bRep').onclick=startRep;$('bSkip').onclick=()=>{cancelRep();turnIndex[part]=(turnIndex[part]??repsOf(part).length)+1;dsay('');paintDrills();};
+$('bRep').onclick=startRep;$('bCancel').onclick=()=>{cancelRep();dsay('Rep cancelled');};$('bSkip').onclick=()=>{cancelRep();turnIndex[part]=(turnIndex[part]??repsOf(part).length)+1;dsay('');paintDrills();};
 $('bUndoRep').onclick=async()=>{const l=repsOf(part).at(-1);if(!l)return;cancelRep();model.drills.splice(model.drills.indexOf(l),1);delete turnIndex[part];await saveModel();dsay('Last rep deleted');paintDrills();trainDrill(part);};
-$('bClearPart').onclick=async()=>{if(!confirm('Delete every rep for '+DRILLS[part].name+'?'))return;cancelRep();model.drills=model.drills.filter(d=>d.part!==part);delete turnIndex[part];await saveModel();paintDrills();trainDrill(part);};
+$('bClearPart').onclick=async()=>{if(!confirm('Delete every rep for '+DRILLS[part].name+'?'))return;cancelRep();model.drills=model.drills.filter(d=>d.part!==part);delete turnIndex[part];lastRep=null;await saveModel();paintDrills();trainDrill(part);};
 // ---- pages
 function showPage(name){for(const p of ['solve','train','settings'])$('p-'+p).hidden=p!==name;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.page===name?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
