@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-label="Recon Lab">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9ccff"/><stop offset=".55" stop-color="#f3dcf7"/><stop offset="1" stop-color="#ffd1e3"/></linearGradient>
+<radialGradient id="g1" cx=".15" cy=".1" r=".6"><stop offset="0" stop-color="#bfeeda" stop-opacity=".9"/><stop offset="1" stop-color="#bfeeda" stop-opacity="0"/></radialGradient>
+<radialGradient id="g2" cx=".9" cy=".95" r=".6"><stop offset="0" stop-color="#cfe4ff" stop-opacity=".95"/><stop offset="1" stop-color="#cfe4ff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="300" rx="28" fill="url(#bg)"/><rect width="1280" height="300" rx="28" fill="url(#g1)"/><rect width="1280" height="300" rx="28" fill="url(#g2)"/>
+<rect x="1.5" y="1.5" width="1277" height="297" rx="27" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3"/>
+<g font-family="'Segoe UI',Helvetica,Arial,sans-serif" fill="#3d2b57">
+<text x="84" y="150" font-size="84" font-weight="700" letter-spacing="-1">Recon Lab</text>
+<text x="88" y="202" font-size="28" fill="#6d5c88">Smart cube timer with self-correcting reconstructions</text></g>
+<g transform="translate(1110 150) rotate(-8)" stroke="#5d4a7d" stroke-width="5" stroke-linejoin="round">
+<g id="r"><rect x="-96" y="-96" width="60" height="60" rx="10" fill="#fffdfd"/><rect x="-30" y="-96" width="60" height="60" rx="10" fill="#f2789f"/><rect x="36" y="-96" width="60" height="60" rx="10" fill="#8edfb4"/>
+<rect x="-96" y="-30" width="60" height="60" rx="10" fill="#8fb2f5"/><rect x="-30" y="-30" width="60" height="60" rx="10" fill="#ffe57a"/><rect x="36" y="-30" width="60" height="60" rx="10" fill="#ffb57a"/>
+<rect x="-96" y="36" width="60" height="60" rx="10" fill="#f2789f"/><rect x="-30" y="36" width="60" height="60" rx="10" fill="#fffdfd"/><rect x="36" y="36" width="60" height="60" rx="10" fill="#8fb2f5"/></g></g>
+</svg>

@@ -1,19 +1,49 @@
-# Recon Lab
+<p align="center"><img src="docs/banner.svg" alt="Recon Lab" width="100%"></p>
 
-A browser app for GAN smart cubes. It times solves over Web Bluetooth and reconstructs each one automatically, then learns from your corrections. It is a single static page with no backend or account. Data stays in your browser.
+<p align="center">
+A browser app for GAN smart cubes. It times solves over Web Bluetooth, reconstructs each one automatically, and learns from your corrections.<br>
+No backend, no account. Your data stays in your browser.<br><br>
+<a href="https://nedyac04.github.io/recon-lab/"><b>Open Recon Lab</b></a>
+</p>
 
-Live site: https://nedyac04.github.io/recon-lab/
+<p align="center"><img src="docs/solve.webp" alt="The solve page with timer, scramble and reconstruction" width="92%"></p>
 
-## Features
+## Reconstructions you can fix
 
-- Timer with scramble follow-along and a live gyro-driven cube
-- CFOP reconstructions with rotations, wide moves and slices, plus per-stage stats
-- Editor for correcting a recon, with a review of what changed
+Each solve is split into cross, F2L pairs, OLL and PLL, with time, move count and TPS per stage. Click any move to see the cube right after it, edit the text, and submit. The app reviews what you changed and adjusts.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/recon.webp" alt="Reconstruction editor with replay"></td>
+<td width="50%"><img src="docs/replay.gif" alt="Animated replay exported as a GIF"></td>
+</tr>
+<tr>
+<td align="center"><sub>Editor with replay and sharing buttons</sub></td>
+<td align="center"><sub>Replay exported as a GIF</sub></td>
+</tr>
+</table>
+
+Copy a recon as a Discord message with full stats, or as plain text.
+
+## Training drills
+
+Short sequences with known moves teach each part of the decoder on its own: rotations, wide moves, slices, double turns, F2L and last layer.
+
+<p align="center"><img src="docs/train.webp" alt="The training drills page" width="92%"></p>
+
+## Themes
+
+Pick a preset or change any colour, including the cube stickers.
+
+<p align="center"><img src="docs/midnight.webp" alt="The Midnight theme" width="92%"></p>
+
+## Also included
+
+- Scramble follow-along and a live gyro-driven cube
 - Last layer and F2L algorithm recognition, plus your own algorithms
 - Optional webcam colour detection to help work out orientation
-- Training drills that teach each part of the decoder separately
-- Share a recon as a Discord message or plain text, or export the replay as a GIF
-- Themes, and backup export and import
+- Stats, rolling averages and stage averages
+- Backup export and import
 
 ## Requirements
 
@@ -31,8 +61,4 @@ Live site: https://nedyac04.github.io/recon-lab/
 
 Accuracy depends on your cube, gyro calibration and solving consistency. Development numbers came from a simulator, not real cubes, so check each recon. Last layer grip changes are the weakest part, and the camera reads colours only.
 
-Everything is stored per browser and per address. Settings has Export backup, Copy diagnostics (counts and settings only) and Delete all data.
-
-## Hosting
-
-Served by GitHub Pages from the root of `main`. Any static host works.
+Everything is stored per browser and per address. Settings has Export backup, Copy diagnostics (counts and settings only) and Delete all data. The screenshots above were taken from a demo solve in a headless browser.
