@@ -72,13 +72,23 @@ main.two{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);max-width:1120px}@m
 input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--edge);border-radius:8px;background:none;cursor:pointer}#tpick .slide{margin:0}
 #warn{margin:12px 18px 0;padding:11px 16px;border-radius:18px;background:color-mix(in srgb,var(--a2) 45%,transparent);border:1px solid var(--edge);display:flex;gap:12px;align-items:center;justify-content:space-between}#warn button{padding:5px 12px;flex:none}#warn p{margin:0}
 #about p{margin:6px 0}#about .row{margin-top:10px}#diag{font-size:12px;min-height:18px}
+/* layout: columns share the same height, so no card is left floating above an empty gap */
+main{align-items:stretch}main>div{display:flex;flex-direction:column}main>div>section:last-child{flex:1;margin-bottom:0}
+#list{max-height:70vh;flex:1;min-height:120px}#solvesCard{display:flex;flex-direction:column}
+main.two{max-width:1280px}
+#p-settings{display:block;columns:2 440px;column-gap:16px}#p-settings>div{display:contents}#p-settings section{break-inside:avoid;margin-bottom:16px}
+@media(max-width:1200px){main>.side{display:block}main>.side section:last-child{margin-bottom:16px}}
+@media(max-width:760px){main>div{display:block}main>div>section:last-child{margin-bottom:16px}}
+#list.none{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:0 12px}
+.side section:last-child{display:flex;flex-direction:column}.side section:last-child canvas{margin:auto}
+#p-train{grid-template-columns:minmax(0,1fr);max-width:860px;margin:auto}#p-train>div{display:block}#p-train>div>section:last-child{margin-bottom:16px}
 </style></head><body>
 <noscript><p style="padding:24px;font:16px system-ui">Recon Lab needs JavaScript.</p></noscript>
 <header><h1>Recon Lab</h1><nav aria-label="Pages"><button data-page="solve" aria-current="page">Solve</button><button data-page="train">Train</button><button data-page="settings">Settings</button></nav>
 <span style="flex:1"></span><span id="status" class="dim" role="status">Not connected</span><button id="bDemo">Demo solve</button><button class="pri" id="bConnect">Connect cube</button></header>
 <div id="warn" role="alert" hidden></div>
 <main id="p-solve">
-<div><section><h2>Stats</h2><table id="stats"></table></section><section><h2>Solves</h2><div id="list"></div></section></div>
+<div><section><h2>Stats</h2><table id="stats"></table></section><section id="solvesCard"><h2>Solves</h2><div id="list"></div></section></div>
 <div class="mainc">
 <section id="stage"><div id="scr"></div><div id="guide" role="status"></div><div id="timer">0.00</div><div id="state" class="c dim">Connect a cube or run a demo</div>
 <div id="livehome-solve"><div id="livebox" class="c"><canvas id="live" width="380" height="350" hidden></canvas><div id="gyroline" class="dim"></div></div></div>
@@ -1269,7 +1279,7 @@ function refresh(){const real=solves.filter(s=>!s.demo),t=real.map(s=>s.dnf?Infi
   else g.fillText('Your times appear here after two solves.',8,70);
   renderList();}
 let limit=200;
-function renderList(){const r=solves.slice().reverse();$('list').innerHTML='<table>'+r.slice(0,limit).map((s,i)=>'<tr data-id="'+s.id+'" class="'+(sel===s?'on':'')+'"><td class="dim">'+(r.length-i)+'</td><td>'+(s.dnf?'DNF':fmt(s.time))+(s.demo?' demo':'')+'</td><td class="dim">'+new Date(s.id).toLocaleDateString()+'</td><td>'+(s.final?(s.perfect?'<span class="ok">✓</span>':'<span class="bad">edited</span>'):'')+'</td></tr>').join('')+'</table>'+(r.length>limit?'<button id="bMore">Show more</button>':'');}
+function renderList(){const r=solves.slice().reverse();$('list').classList.toggle('none',!r.length);$('list').innerHTML=!r.length?'No solves yet. Connect your cube or try a demo solve.':'<table>'+r.slice(0,limit).map((s,i)=>'<tr data-id="'+s.id+'" class="'+(sel===s?'on':'')+'"><td class="dim">'+(r.length-i)+'</td><td>'+(s.dnf?'DNF':fmt(s.time))+(s.demo?' demo':'')+'</td><td class="dim">'+new Date(s.id).toLocaleDateString()+'</td><td>'+(s.final?(s.perfect?'<span class="ok">✓</span>':'<span class="bad">edited</span>'):'')+'</td></tr>').join('')+'</table>'+(r.length>limit?'<button id="bMore">Show more</button>':'');}
 
 // ---- wiring
 $('list').onclick=e=>{if(e.target.id==='bMore'){limit+=500;renderList();return;}const tr=e.target.closest('tr');if(tr)select(solves.find(s=>s.id==tr.dataset.id));};
