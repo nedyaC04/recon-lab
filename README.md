@@ -42,6 +42,8 @@ Solves, drill reps, learned settings and theme stay in your browser. Nothing is 
 
 ## Hosting
 
+Live site: https://nedyac04.github.io/recon-lab/
+
 The site is the files in this repository, served by GitHub Pages from the root of `main`. Any static host works. Visitors may need a hard refresh after an update.
 
 ## Known limitations
