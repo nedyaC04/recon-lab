@@ -53,7 +53,7 @@ Pick a preset or change any colour, including the cube stickers.
 
 ## Usage
 
-1. Choose Connect cube, then run Gyro setup once in Settings. Use Set grip with white on top and green in front.
+1. Choose Connect cube, then run Gyro setup once in Settings. Use Reset gyro with white on top and green in front.
 2. Match the scramble, solve, then correct the recon or mark it perfect.
 3. Use the Train page for short drills. Rotation and wide-move drills need gyro data.
 

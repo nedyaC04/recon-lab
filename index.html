@@ -181,6 +181,20 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
  main#p-solve #cube{max-height:34vh;width:auto;max-width:100%;margin:0 auto;display:block}
  main#p-solve #scr{font-size:15px;line-height:1.6;padding:6px 14px}
 }
+
+/* quiet scrollbars */
+*{scrollbar-width:thin;scrollbar-color:rgba(var(--sh),.22) transparent}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(var(--sh),.2);border-radius:99px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-thumb:hover{background:rgba(var(--sh),.38);background-clip:content-box;border:2px solid transparent}
+#reconempty{display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:28px 18px;min-height:260px}
+#reconempty svg{width:120px;height:120px;color:var(--dim);opacity:.75}#reconempty b{font:700 17px var(--head)}#reconempty p{margin:0;max-width:340px;color:var(--dim)}
+#recon.empty #reconempty{display:flex;flex:1}#recon.empty .rgrid,#recon.empty .rhead,#recon.empty #review{display:none}
+#recon.empty{display:flex;flex-direction:column}
+#guide.alert{display:block;width:fit-content;max-width:100%;margin:10px auto 4px;padding:10px 24px 10px 14px;border-radius:999px;background:linear-gradient(120deg,var(--a1),var(--a2));color:var(--ink);font:800 19px/1.3 var(--head);box-shadow:0 12px 30px -12px rgba(var(--sh),.7),inset 0 1px 0 var(--hi);animation:nudge 2s ease-in-out infinite}
+#guide.alert::before{content:"!";display:inline-grid;place-items:center;width:26px;height:26px;margin-right:10px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:16px}
+@keyframes nudge{50%{transform:scale(1.035);box-shadow:0 16px 36px -10px rgba(var(--sh),.8),inset 0 1px 0 var(--hi)}}
+@media(prefers-reduced-motion:reduce){#guide.alert{animation:none}}
+@media(min-width:1201px){main#p-solve>div:first-child{overflow:hidden}main#p-solve #solvesCard{min-height:0}main#p-solve #list{max-height:none;min-height:0}}
 </style></head><body>
 <noscript><p style="padding:24px;font:16px system-ui">Recon Lab needs JavaScript.</p></noscript>
 <header><h1>Recon Lab</h1><nav aria-label="Pages"><span id="navpill" aria-hidden="true"></span><button data-page="solve" aria-current="page">Solve</button><button data-page="train">Train</button><button data-page="settings">Settings</button></nav>
@@ -191,8 +205,8 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <div class="mainc">
 <section id="stage"><div id="scr"></div><div id="guide" role="status"></div><div id="timer">0.00</div><div id="state" class="c dim">Connect a cube or run a demo</div>
 <div id="livehome-solve"><div id="camdock" hidden><canvas id="cammini" width="480" height="360"></canvas><div id="camfps" class="dim"></div></div><div id="livebox" class="c"><canvas id="live" width="380" height="350" hidden></canvas><div id="gyroline" class="dim"></div></div></div>
-<div class="row mid"><button id="bArm">Arm (space)</button><button id="bNew">New scramble</button><button id="bStop">Stop as DNF (esc)</button><button id="bCal">Set grip</button></div></section>
-<section id="recon"><div class="rhead"><h2 id="title">Recon</h2><div id="meta" class="dim"></div></div>
+<div class="row mid"><button id="bCal">Reset gyro</button></div></section>
+<section id="recon" class="empty"><div id="reconempty"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M60 12 100 34v46L60 102 20 80V34z" fill="rgba(var(--wr),.55)"/><path d="M20 34 60 56l40-22M60 56v46" /><path d="M40 23l40 22M80 23 40 45" opacity=".35" stroke-dasharray="2 6"/></g></svg><b>No solve selected</b><p>Pick a solve from the list, or finish one on your cube. The recon, replay and share options show up here.</p><button class="pri" id="bEmptyDemo">Try a demo solve</button></div><div class="rhead"><h2 id="title">Recon</h2><div id="meta" class="dim"></div></div>
 <div class="rgrid">
 <div class="preview"><canvas id="cube" width="720" height="660"></canvas><div id="now" class="c dim"></div>
 <div class="row mid"><button id="bPrev" aria-label="Previous move">&lt;</button><button id="bPlay">Play</button><button id="bNext" aria-label="Next move">&gt;</button></div>
@@ -228,8 +242,8 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 </div>
 <div><section><h2>Theme</h2><div class="dim">Pick a preset, then change any colour. Saved in this browser.</div><div id="themes"></div><div id="tpick"></div>
 <div class="rowx"><label class="slide" style="margin:0"><input type="checkbox" id="tDark"> Dark glass</label><button id="tReset">Reset theme</button></div></section>
-<section><h2>Gyro</h2><div class="dim">Connect the cube first. Run setup once, then Set grip whenever the small cube looks turned.</div>
-<div class="row"><button id="bAxes">Gyro setup</button><button id="bCal2">Set grip (white up, green front)</button></div><div id="wiz" hidden><p id="wiztext"></p><p id="wizerr" class="bad"></p><div class="row mid"><button class="pri" id="bWizOk">Capture this position</button><button id="bWizNo">Cancel</button></div></div>
+<section><h2>Gyro</h2><div class="dim">Connect the cube first. Run setup once, then Reset gyro whenever the small cube looks turned.</div>
+<div class="row"><button id="bAxes">Gyro setup</button><button id="bCal2">Reset gyro (white up, green front)</button></div><div id="wiz" hidden><p id="wiztext"></p><p id="wizerr" class="bad"></p><div class="row mid"><button class="pri" id="bWizOk">Capture this position</button><button id="bWizNo">Cancel</button></div></div>
 <div id="livehome-settings"></div></section>
 <section><h2>My algorithms</h2><div class="dim">One per line, optionally "name: moves". Paste the ones you use from <a href="https://speedcubedb.com/" target="_blank" rel="noopener" >SpeedCubeDB</a>. Built in: OLL, PLL and basic F2L algorithms, plus the first listed alg for each SpeedCubeDB Advanced F2L setup.</div>
 <textarea id="algs" spellcheck="false" style="min-height:96px;margin-top:10px"></textarea><div class="row"><button id="bAlgs">Save algs</button><span id="algmsg" class="dim"></span></div></section>
@@ -887,11 +901,11 @@ function follow_(move){const now=cube.join('');
     if(l&&l[0]===move[0]){wrong.pop();const n=(E.parseTok(l).amt+E.parseTok(move).amt)%4;if(n)wrong.push(E.tok(move[0],n));}else wrong.push(move);}
   else if(!move){pos=0;half=false;wrong=[];started=false;}
   paintScramble();
-  let g='';if(conn&&!rec){if(pos===path.length-1&&!wrong.length&&!half)g='Scramble complete. Start when ready.';
+  let g='',al=false;if(conn&&!rec){if(pos===path.length-1&&!wrong.length&&!half)g='Scramble complete. Start when ready.';
     else if(wrong.length)g=wrong.length>8?'Off track. Solve the cube to restart the scramble.':'Wrong turn. Undo with: '+E.invert(wrong).join(' ');
-    else if(!started&&now!==path[0])g='Solve the cube to follow the scramble, or press space to use it as it is.';
+    else if(!started&&now!==path[0]){g='Solve the cube to continue';al=true;}
     else g=half?'One more turn of '+scramble[pos][0]:'Move '+(pos+1)+' of '+scramble.length+': '+scramble[pos];}
-  $('guide').textContent=g;$('guide').className=wrong.length?'bad':'';}
+  $('guide').textContent=g;$('guide').className=wrong.length?'bad':al?'alert':'';}
 function say(t){$('state').textContent=t;}
 function arm(){if(rec)return;if(!conn){say('Connect a cube first');return;}if(E.isSolved(cube)){say('Cube is solved, scramble it first');return;}armed=true;say('Armed. Timer starts on your first turn.');}
 function onEvent(ev){
@@ -969,7 +983,7 @@ function capture(){if(!wiz)return;const q=steady(),err=t=>$('wizerr').textConten
       if(sc>bs+.05){bs=sc;best={ax,inv,Q};}}}
   if(bs<6.3){wiz.got=[];$('wiztext').textContent=STEPS[0];return err('Those positions did not fit together. Starting again.');}
   model.axes=best.ax;model.invert=best.inv;const H=best.Q(h);home=[H.x,H.y,H.z,H.w];lastQ=null;saveModel();endWizard();
-  status('Gyro set up. Hold white top, green front and press Set grip.','ok');}
+  status('Gyro set up. Hold white top, green front and press Reset gyro.','ok');}
 // live view of the physical cube, drawn every display frame and eased between gyro readings
 let shownQ=null,prevFrame=0,paintKey='',lineAt=0;
 function easeQ(a,b,k){if(!a)return b.slice();const s=a.reduce((n,v,i)=>n+v*b[i],0)<0?-1:1,q=a.map((v,i)=>v+(s*b[i]-v)*k),l=Math.hypot(...q)||1;return q.map(v=>v/l);}
@@ -1136,7 +1150,7 @@ const asLines=(s,list)=>{const st=E.stages(s.start.split(''),list);let from=0,st
   state=E.run(state,l.toks.map(x=>x.tok));from=m.end+1;return l;});
   if(from<list.length)out.push({toks:list.slice(from),name:'',from});return out;};
 const text=(s,list)=>asLines(s,list).map(l=>l.toks.map(x=>x.tok).join(' ')).join('\n');
-function select(s){playing=false;anim=null;sel=s;$('edit').hidden=!s;$('share').hidden=!s;$('gifbox').hidden=true;$('sharemsg').textContent='';$('review').innerHTML='';
+function select(s){playing=false;anim=null;sel=s;$('recon').classList.toggle('empty',!s);$('edit').hidden=!s;$('share').hidden=!s;$('gifbox').hidden=true;$('sharemsg').textContent='';$('review').innerHTML='';
   if(!s){states=[];draft=[];$('rows').innerHTML='';$('meta').textContent=$('now').textContent='';$('title').textContent='Recon';draw();renderList();return;}
   const list=s.final||s.auto,m=E.metrics(list.map(x=>x.tok)),sec=s.time/1000;
   $('title').textContent=(s.demo?'Demo solve ':'Solve ')+(s.dnf?'DNF':fmt(s.time));
@@ -1496,10 +1510,11 @@ $('bDel').onclick=async()=>{if(!confirm('Delete this solve?'))return;if(db)await
 $('bConnect').onclick=connect;$('bDemo').onclick=()=>{showPage('solve');demo();};$('bCam').onclick=toggleCam;$('bCamCal').onclick=startCal;$('bCalTake').onclick=calTake;$('bCalStop').onclick=endCal;$('camwhere').onchange=e=>{camCfg().view=e.target.value;saveModel();};$('bWizOk').onclick=capture;$('bWizNo').onclick=endWizard;
 $('bAlgs').onclick=()=>{model.algs=$('algs').value;saveModel();const lines=model.algs.split('\n').filter(l=>l.trim()).length,ok=E.parseUserAlgs(model.algs).length;$('algmsg').textContent=ok+' saved'+(lines>ok?', '+(lines-ok)+' skipped (bad notation or under 5 moves)':'');};
 $('bRerun').onclick=async()=>{if(sel.final){alert('This solve is already reviewed. Its original auto recon is kept so your accuracy score stays honest.');return;}Object.assign(sel,recon(sel));await put('solves',sel);select(sel);refresh();};$('bAxes').onclick=axesWizard;
-$('bCal').onclick=()=>{if(lastQ){home=lastQ.slice();status('Grip set','ok');}else status('No gyro data yet','bad');};
-$('bArm').onclick=arm;$('bNew').onclick=()=>{scramble=E.scramble();showScramble();};$('bStop').onclick=()=>{if(rec)finish(true);armed=false;};
+$('bEmptyDemo').onclick=()=>$('bDemo').click();
+$('bCal').onclick=()=>{if(lastQ){home=lastQ.slice();status('Gyro reset','ok');}else status('No gyro data yet','bad');};
+
 $('bPlay').onclick=play;$('bPrev').onclick=()=>{playing=false;go(step-1);};$('bNext').onclick=()=>{playing=false;go(step+1);};$('seek').oninput=e=>{playing=false;go(+e.target.value);};
-document.addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)||(e.code==='Space'&&e.target.closest?.('button')))return;if(e.code==='Space'){e.preventDefault();if(e.repeat)return;if(!$('p-train').hidden){startRep();return;}if($('p-solve').hidden)return;if(!rec){if(lastQ)home=lastQ.slice();arm();}}if(e.code==='Escape')$('bStop').click();});
+document.addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)||(e.code==='Space'&&e.target.closest?.('button')))return;if(e.code==='Space'){e.preventDefault();if(e.repeat)return;if(!$('p-train').hidden){startRep();return;}if($('p-solve').hidden)return;if(!rec){if(lastQ)home=lastQ.slice();arm();}}if(e.code==='Escape'){if(rec)finish(true);armed=false;}});
 $('bExport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({solves,model})],{type:'application/json'}));a.download='reconlab-backup-'+new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup downloaded');};
 $('fImport').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),have=new Set(solves.map(s=>s.id));let n=0;
   for(const s of d.solves){const valid=Number.isFinite(s.id)&&Number.isFinite(s.time)&&/^[URFDLB]{54}$/.test(s.start)&&[s.auto,s.final||[]].every(l=>l.every(x=>E.parseTok(x.tok)));
