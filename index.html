@@ -53,7 +53,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 #guide{min-height:24px;margin-top:6px;font-weight:700}#live{width:190px;margin-top:6px}#gyroline{font-size:12px}
 #wiz{margin:14px 0 0;padding:14px;border-radius:18px;background:rgba(var(--wr),.65);border:1px solid var(--edge)}#wiz p{margin:0 0 4px}
 [hidden]{display:none!important}
-#camview{width:100%;border-radius:16px;margin-top:10px;cursor:move}.slide{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px}.slide span{width:92px;flex:none}.slide input{min-width:0}select{max-width:100%}#bars{display:flex;height:12px;border-radius:99px;overflow:hidden;background:rgba(var(--wr),.6);margin-top:8px}#bars i{display:block;height:100%}
+#camdock{margin:8px auto 0;max-width:340px;position:relative}#cammini{width:100%;border-radius:14px;display:block;background:rgba(var(--wr),.5)}#camfps{font-size:12px;text-align:center;margin-top:4px}#camview{width:100%;border-radius:16px;margin-top:10px;cursor:move}.slide{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px}.slide span{width:92px;flex:none}.slide input{min-width:0}select{max-width:100%}#bars{display:flex;height:12px;border-radius:99px;overflow:hidden;background:rgba(var(--wr),.6);margin-top:8px}#bars i{display:block;height:100%}
 select{font:600 13px Nunito,system-ui,sans-serif;color:var(--ink);padding:8px 12px;border-radius:999px;border:1px solid var(--edge);background:rgba(var(--wr),.6)}
 nav{display:flex;gap:2px;background:rgba(var(--wr),.45);border:1px solid var(--edge);border-radius:999px;padding:3px}
 nav button{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -170,7 +170,7 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <div><section><h2>Stats</h2><table id="stats"></table></section><section id="solvesCard"><h2>Solves</h2><div id="list"></div></section></div>
 <div class="mainc">
 <section id="stage"><div id="scr"></div><div id="guide" role="status"></div><div id="timer">0.00</div><div id="state" class="c dim">Connect a cube or run a demo</div>
-<div id="livehome-solve"><div id="livebox" class="c"><canvas id="live" width="380" height="350" hidden></canvas><div id="gyroline" class="dim"></div></div></div>
+<div id="livehome-solve"><div id="camdock" hidden><canvas id="cammini" width="480" height="360"></canvas><div id="camfps" class="dim"></div></div><div id="livebox" class="c"><canvas id="live" width="380" height="350" hidden></canvas><div id="gyroline" class="dim"></div></div></div>
 <div class="row mid"><button id="bArm">Arm (space)</button><button id="bNew">New scramble</button><button id="bStop">Stop as DNF (esc)</button><button id="bCal">Set grip</button></div></section>
 <section id="recon"><div class="rhead"><h2 id="title">Recon</h2><div id="meta" class="dim"></div></div>
 <div class="rgrid">
@@ -983,22 +983,29 @@ function bigMove(){if(lastQ&&recent.length&&Date.now()-recent.at(-1).at<600){if(
   // no gyro: watch for the picture changing a lot
   const g=thumb.getContext('2d',{willReadFrequently:true});g.drawImage(vid,...crop(),0,0,32,24);const d=g.getImageData(0,0,32,24).data;let sum=0;
   if(thumbPrev)for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-thumbPrev[i])+Math.abs(d[i+1]-thumbPrev[i+1])+Math.abs(d[i+2]-thumbPrev[i+2])>90)sum++;thumbPrev=d;return sum>32*24*.04;}
+let fpsN=0,fpsT=performance.now(),fpsShow=0,drawTok=0;
+function drawPreview(){if(!camOn||vid.readyState<2||!vid.videoWidth)return;const c=camCfg(),onSet=!$('p-settings').hidden,onSolve=!$('p-solve').hidden;
+  const paint=(cv,W,H)=>{const v=cv.getContext('2d');v.save();if(c.mirror){v.translate(W,0);v.scale(-1,1);}v.filter='brightness('+c.bright+')';v.drawImage(vid,...crop(),0,0,W,H);v.restore();
+    if(lastBox&&lastShare&&lastShare.conf>.2){let [x0,y0,x1,y1]=lastBox.map(n=>n*W/160);if(c.mirror)[x0,x1]=[W-x1,W-x0];v.lineWidth=W/160;v.strokeStyle='#fff';v.strokeRect(x0,y0,x1-x0,y1-y0);}};
+  if(onSet&&!cal)paint($('camview'),640,480);else if(onSet){const v=$('camview').getContext('2d');v.save();if(c.mirror){v.translate(640,0);v.scale(-1,1);}v.filter='brightness('+c.bright+')';v.drawImage(vid,...crop(),0,0,640,480);v.restore();if(cal.i){v.lineWidth=3;v.strokeStyle='#fff';v.strokeRect(256,176,128,128);}}
+  if(onSolve)paint($('cammini'),480,360);
+  fpsN++;const t=performance.now();if(t-fpsT>1000){fpsShow=Math.round(fpsN*1000/(t-fpsT));fpsN=0;fpsT=t;const st=vid.srcObject&&vid.srcObject.getVideoTracks()[0]&&vid.srcObject.getVideoTracks()[0].getSettings();
+    $('camfps').textContent=fpsShow+' fps'+(st&&st.frameRate?' (camera sends '+Math.round(st.frameRate)+')':'')+(fpsShow<50?'. Your camera or virtual camera is not sending 60, check its output setting.':'');}}
+function startDraw(){const tok=++drawTok;const loop=()=>{if(tok!==drawTok||!camOn)return;drawPreview();vid.requestVideoFrameCallback?vid.requestVideoFrameCallback(loop):requestAnimationFrame(loop);};loop();}
 function camTick(){if(!camOn||vid.readyState<2||!vid.videoWidth)return;const c=camCfg(),v=$('camview').getContext('2d'),visible=!$('p-settings').hidden;
-  if(visible){v.save();if(c.mirror){v.translate(640,0);v.scale(-1,1);}v.filter='brightness('+c.bright+')';v.drawImage(vid,...crop(),0,0,640,480);v.restore();}
   if(bigMove())lookNow();
   if(!cal&&Date.now()>lookUntil){if(visible){$('cammsg').textContent=c.colors?'Waiting for a big movement':'Waiting for a big movement. Calibrating colours helps.';}return;}
   const px=grab();
-  if(cal){lastShare=null;$('bars').innerHTML='';if(cal.i){v.lineWidth=3;v.strokeStyle='#fff';v.strokeRect(256,176,128,128);}return;}
+  if(cal){lastShare=null;$('bars').innerHTML='';return;}
   const s=E.findCube(px,160,120,c.colors,c.bg,lastBox);lastShare=s;
   if(s.box&&s.conf>.2){lastBox=s.box;missed=0;}else if(++missed>10)lastBox=null;
-  if(s.box&&s.conf>.2){let [x0,y0,x1,y1]=s.box.map(n=>n*4);if(c.mirror)[x0,x1]=[640-x1,640-x0];v.lineWidth=4;v.strokeStyle='#fff';v.strokeRect(x0,y0,x1-x0,y1-y0);}
   $('bars').innerHTML=s.part.map((p,i)=>'<i style="width:'+(s.conf>.2?100*p:0)+'%;background:'+COL[E.F[i]]+'"></i>').join('');
   $('cammsg').textContent=s.conf>.2?'Cube found':'Looking for the cube. Zoom so it fills a good part of the picture.';
   const now=Date.now();if(s.conf>.2){shares.push({at:now,part:s.part});}while(shares.length&&now-shares[0].at>1000)shares.shift();
   const frame=[now-clockOffset-100,...s.part.map(p=>+p.toFixed(3)),+(s.conf>.2?s.conf:0).toFixed(2)]; // about 100ms camera delay
   camBuf.push(frame);while(camBuf.length&&frame[0]-camBuf[0][0]>3000)camBuf.shift();if(rec)rec.cam.push(frame);if(rep_)rep_.cam.push(frame);}
 function stopStream(){vid.srcObject?.getTracks().forEach(t=>t.stop());vid.srcObject=null;}
-async function openStream(){const c=camCfg(),want={width:{ideal:1280},height:{ideal:720}};stopStream();
+async function openStream(){const c=camCfg(),want={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}};stopStream();
   try{vid.srcObject=await navigator.mediaDevices.getUserMedia({video:c.device?{...want,deviceId:{exact:c.device}}:want,audio:false});}
   catch(e){if(!c.device)throw e;c.device='';vid.srcObject=await navigator.mediaDevices.getUserMedia({video:want,audio:false});}
   await vid.play();lastBox=null;
@@ -1019,9 +1026,9 @@ function hardwareControls(){const track=vid.srcObject.getVideoTracks()[0],caps=t
   const set=(k,v)=>track.applyConstraints({advanced:[{...mode[k],[k]:v}]}).catch(()=>{});
   for(const k in names){const r=caps[k];if(!r||r.max===undefined||r.max===r.min)continue;const v=c.hw[k]??now[k]??r.min;if(c.hw[k]!==undefined)set(k,c.hw[k]);
     $('camhw').append(slider(names[k],r.min,r.max,r.step||(r.max-r.min)/100,v,x=>{c.hw[k]=x;set(k,x);moved();}));}}
-async function toggleCam(){if(camOn){camOn=false;clearInterval(camTimer);stopStream();camBuf=[];shares=[];lastShare=cal=null;$('campanel').hidden=$('bCamCal').hidden=true;endCal();$('bCam').textContent='Start camera';return;}
+async function toggleCam(){if(camOn){camOn=false;clearInterval(camTimer);stopStream();camBuf=[];shares=[];lastShare=cal=null;$('campanel').hidden=$('bCamCal').hidden=true;$('camdock').hidden=true;drawTok++;endCal();$('bCam').textContent='Start camera';return;}
   try{await openStream();}catch(e){status('Camera could not start: '+e.message+'. Allow camera access for this page.','bad');return;}
-  camOn=true;$('campanel').hidden=$('bCamCal').hidden=false;$('bCam').textContent='Stop camera';$('camwhere').value=camCfg().view;pictureControls();camTimer=setInterval(camTick,66);lookNow(1500);}
+  camOn=true;$('campanel').hidden=$('bCamCal').hidden=false;$('bCam').textContent='Stop camera';$('camwhere').value=camCfg().view;pictureControls();camTimer=setInterval(camTick,33);$('camdock').hidden=false;startDraw();lookNow(1500);}
 const calText=i=>i===0?'First, take the cube and your hands out of the picture, then press Capture.':'Fill the white square with a '+CNAME[i-1]+' side, in your usual lighting, then press Capture. ('+i+' of 6)';
 function startCal(){cal={i:0,colors:[],bg:null};$('calrow').hidden=false;$('cammsg').textContent=calText(0);}
 function endCal(){cal=null;$('calrow').hidden=true;}
