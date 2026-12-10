@@ -161,6 +161,26 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 #toast{position:fixed;left:50%;bottom:26px;z-index:50;transform:translate(-50%,24px) scale(.96);opacity:0;pointer-events:none;padding:11px 20px;border-radius:999px;font-weight:700;background:linear-gradient(180deg,rgba(var(--wr),.92),rgba(var(--wr),.7));border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 18px 40px -14px rgba(var(--sh),.7),0 1px 0 var(--hi) inset;transition:transform .35s var(--ease),opacity .25s;display:flex;align-items:center;gap:10px;max-width:90vw}
 #toast::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}#toast.bad::before{background:var(--bad)}#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
 @media(prefers-reduced-motion:reduce){button::after,.btn::after{display:none}*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* fit the screen on wide displays: panels scroll inside, the page does not */
+@media(min-width:1201px){
+ html:has(main#p-solve:not([hidden])){overflow:hidden}
+ main#p-train{max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);align-items:start}
+ main#p-train>div{display:block}
+ #p-settings{max-width:none;columns:3 360px;column-gap:16px}
+ main#p-solve{max-width:none;height:calc(100vh - var(--hh,92px));box-sizing:border-box;overflow:hidden;grid-template-columns:minmax(250px,18vw) minmax(0,1fr) minmax(290px,21vw)}
+ main#p-solve>div{min-height:0;overflow:auto;scrollbar-width:thin}
+ main#p-solve>.mainc{overflow:hidden}
+ main#p-solve #stage{flex:none;padding:12px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:center;margin-bottom:16px}
+ main#p-solve #stage>#scr,main#p-solve #stage>#guide{grid-column:1/-1}
+ main#p-solve #stage>#timer,main#p-solve #stage>#state,main#p-solve #stage>.row{grid-column:1}
+ main#p-solve #stage>#livehome-solve{grid-column:2;grid-row:3/6;align-self:center}
+ main#p-solve #timer{font-size:clamp(54px,12vh,120px);margin:0}
+ main#p-solve #camdock{max-width:min(280px,22vw);margin:0 auto}
+ main#p-solve #recon{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;margin-bottom:0}
+ main#p-solve #cube{max-height:34vh;width:auto;max-width:100%;margin:0 auto;display:block}
+ main#p-solve #scr{font-size:15px;line-height:1.6;padding:6px 14px}
+}
 </style></head><body>
 <noscript><p style="padding:24px;font:16px system-ui">Recon Lab needs JavaScript.</p></noscript>
 <header><h1>Recon Lab</h1><nav aria-label="Pages"><span id="navpill" aria-hidden="true"></span><button data-page="solve" aria-current="page">Solve</button><button data-page="train">Train</button><button data-page="settings">Settings</button></nav>
@@ -194,7 +214,7 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <div id="dalg" aria-live="polite"></div><div id="dbar" aria-hidden="true"><i></i></div><div id="dsent" class="dim"></div><div id="dmsg" role="status"></div>
 <div id="livehome-train"></div>
 <div class="row mid"><button class="pri" id="bRep">Start rep (space)</button><button id="bCancel" hidden>Cancel rep</button><button id="bSkip">Skip</button><button id="bUndoRep">Delete last rep</button><button id="bClearPart">Clear this part</button></div></section>
-<section id="dresult" hidden><h2>Last rep</h2><div id="dread"></div><canvas id="dtrace" width="760" height="230"></canvas><div id="dtracenote" class="dim"></div></section>
+</div><div><section id="dresult" hidden><h2>Last rep</h2><div id="dread"></div><canvas id="dtrace" width="760" height="230"></canvas><div id="dtracenote" class="dim"></div></section>
 <section id="dlearn"><h2 id="dlearnh">What this drill teaches it</h2><div id="dlearnbody"></div></section></div>
 <div><section><h2>What it has learned</h2><div id="learned"></div></section></div></main>
 <main id="p-settings" class="two" hidden>
@@ -965,6 +985,7 @@ function paintLive(t){const dt=Math.min(100,t-prevFrame);prevFrame=t;
 function frameLoop(t){paintLive(t);if(rec&&rec.wall){const v=fmt(Date.now()-rec.wall);if($('timer').textContent!==v)$('timer').textContent=v;}requestAnimationFrame(frameLoop);}
 
 // ---- camera: find the cube, read its colour shares
+function fitHead(){const h=document.querySelector('header'),w=$('warn');let t=h.getBoundingClientRect().bottom;if(w&&!w.hidden&&getComputedStyle(w).display!=='none'){t=Math.max(t,w.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(w).marginBottom)||0));}document.documentElement.style.setProperty('--hh',Math.ceil(t)+'px');}addEventListener('resize',fitHead);addEventListener('load',fitHead);try{const ro=new ResizeObserver(fitHead);ro.observe(document.querySelector('header'));if($('warn'))ro.observe($('warn'));}catch(e){}
 const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;
 const work=document.createElement('canvas');work.width=160;work.height=120;
 let camOn=false,camTimer=null,camBuf=[],clockOffset=0,cal=null,lastShare=null,lastBox=null,missed=0,shares=[],drag0=null;
