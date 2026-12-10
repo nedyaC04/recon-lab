@@ -573,7 +573,7 @@ function decode(moves,track,cfg,opts={}){cfg={...DEFAULTS,...cfg};const n=moves.
       if(!down)c+=cfg.mustCross;else for(const sl of mk.slots){const at=slotAt(g,sl);c+=SLOTCOST[at]*cfg.wSlot;f.push('slot|'+at);}}
     return {c:c+W(f),f};};
   const W=keys=>keys.reduce((a,k)=>a+(w8[k]||0),0);
-  const seen=camTable(opts.start,moves,opts.cam),look=(i,o)=>seen&&seen[i]?cfg.wCam*seen[i][OI.get(o)]:0;
+  const seen=camTable(opts.camStart||opts.start,moves,opts.cam),look=(i,o)=>seen&&seen[i]?cfg.wCam*seen[i][OI.get(o)]:0;
   const lookSpan=(k,used,o,end)=>{let c=look(k,o);for(let i=k+1;i<k+used;i++)c+=look(i,end);return c;};
   const best=Array.from({length:n+1},()=>new Map());
   const relax=(k,o,j,cost,node)=>{const key=T?o+j:o,c=best[k].get(key);if(!c||cost<c.cost)best[k].set(key,{o,j,cost,node});};
@@ -662,7 +662,7 @@ const interpret=(moves,track,cfg,opts)=>solveGrip(moves,track,cfg,opts).list;
 // which weights each drill is allowed to change
 const PARTS={rotations:/^(r\||rp\||r0\||gyro)/,wide:/^([un]\|wide|m\|[urfdlb]\|)/,slices:/^([un]\|slice|m\|[MES]\|)/,doubles:/^([un]\|face|m\|[URFDLB]\|\*)/,f2l:/^(slot|alg\|F2L|[mr]\|[^|]+\|f2l)/,lastlayer:/^(alg\|(OLL|PLL|mine)|[mr]\|[^|]+\|ll)/};
 function train(samples,cfg,epochs=4,rate=.12,{init={},mask=null}={}){
-  const data=samples.map(s=>{const o={start:s.drill?null:s.start,stage:s.stage,algs:s.algs,cam:s.cam};return {s,track:solveGrip(s.moves,gyroTrack(s.gyro,s.home,s.axes),cfg,o).track,o};});
+  const data=samples.map(s=>{const o={start:s.drill?null:s.start,camStart:s.drill&&s.start?s.start.split(''):null,stage:s.stage,algs:s.algs,cam:s.cam};return {s,track:solveGrip(s.moves,gyroTrack(s.gyro,s.home,s.axes),cfg,o).track,o};});
   const errors=(set,w)=>set.reduce((a,d)=>a+distance(interpret(d.s.moves,d.track,cfg,{...d.o,w}),d.s.final),0);
   function distance(list,final){return list.length+final.length-2*lcs(list.map(x=>x.tok),final).length;}
   const hold=data.length>=15?data.filter((_,i)=>i%5===4):[],fit=data.filter(d=>!hold.includes(d));
@@ -681,7 +681,7 @@ function train(samples,cfg,epochs=4,rate=.12,{init={},mask=null}={}){
 
 // one drill part: only its own weights move
 function trainPart(part,samples,cfg){const r=train(samples,cfg,5,.12,{mask:PARTS[part]});
-  const right=w=>samples.filter(s=>{const tr=gyroTrack(s.gyro,s.home,s.axes);return interpret(s.moves,tr,cfg,{stage:s.stage,algs:s.algs,cam:s.cam,w}).map(x=>x.tok).join(' ')===s.final.join(' ');}).length;
+  const right=w=>samples.filter(s=>{const tr=gyroTrack(s.gyro,s.home,s.axes);return interpret(s.moves,tr,cfg,{stage:s.stage,algs:s.algs,cam:s.cam,camStart:s.start?s.start.split(''):null,w}).map(x=>x.tok).join(' ')===s.final.join(' ');}).length;
   const before=right({}),after=right(r.w);return {w:after>=before?r.w:{},before,after:Math.max(before,after),n:samples.length};}
 const addWeights=list=>{const out={};for(const w of list)for(const k in w)out[k]=+((out[k]||0)+w[k]).toFixed(4);return out;};
 
@@ -996,7 +996,7 @@ function camTick(){if(!camOn||vid.readyState<2||!vid.videoWidth)return;const c=c
   $('cammsg').textContent=s.conf>.2?'Cube found':'Looking for the cube. Zoom so it fills a good part of the picture.';
   const now=Date.now();if(s.conf>.2){shares.push({at:now,part:s.part});}while(shares.length&&now-shares[0].at>1000)shares.shift();
   const frame=[now-clockOffset-100,...s.part.map(p=>+p.toFixed(3)),+(s.conf>.2?s.conf:0).toFixed(2)]; // about 100ms camera delay
-  camBuf.push(frame);while(camBuf.length&&frame[0]-camBuf[0][0]>3000)camBuf.shift();if(rec)rec.cam.push(frame);}
+  camBuf.push(frame);while(camBuf.length&&frame[0]-camBuf[0][0]>3000)camBuf.shift();if(rec)rec.cam.push(frame);if(rep_)rep_.cam.push(frame);}
 function stopStream(){vid.srcObject?.getTracks().forEach(t=>t.stop());vid.srcObject=null;}
 async function openStream(){const c=camCfg(),want={width:{ideal:1280},height:{ideal:720}};stopStream();
   try{vid.srcObject=await navigator.mediaDevices.getUserMedia({video:c.device?{...want,deviceId:{exact:c.device}}:want,audio:false});}
@@ -1167,7 +1167,7 @@ function learnNow(first){if(first&&reviewed().length%10===0)tuneNext=true;if(wor
 // ---- drills: you are told the moves, so every rep is a perfectly labelled example
 // each part is isolated: short sequences, with look-alike contrasts so it learns the difference
 const DRILLS={
- rotations:{name:'Rotations',tip:'Cube rotations on their own, between turns.',algs:["R y U","R y' U","U y2 R","R x U","F x' U","R z U","U y R y' F","F y U' R"]},
+ rotations:{name:'Rotations',tip:'A turn, a whole-cube rotation, then another turn. The rotation changes which face the next turn lands on, so the gyro and camera are what tell it which rotation you made.',algs:["R y F","R y' F","R y2 F","R x F","R x' F","R x2 F","R z F","R z' F","R z2 F","R F"]},
  wide:{name:'Wide moves',tip:'Wide turns, mixed with look-alikes that use a rotation instead.',algs:["r U R'","U r' F","l' U L","d R U","U y' R U","d' L' U","U' y L' U","u R U","f R F","x L U"]},
  slices:{name:'Slices',tip:'M, S and E turns, mixed with two separate outer turns.',algs:["M U M'","M' U M","M2 U M2","R M U","S R S'","E R E'","U R L' U","R' M' U"]},
  doubles:{name:'Double turns',tip:'Turn at your normal solving speed.',algs:["R U2 R'","U2 R2 F2","R2 U R2","F U2 F'","U R U R","U2 F U2"]},
@@ -1196,20 +1196,26 @@ function startRep(){if(rep_){if(rep_.moves.length)finishRep();else{cancelRep();d
   const fresh=lastQ&&recent.length&&Date.now()-recent.at(-1).at<800;
   if(!fresh&&(part==='rotations'||part==='wide')){dsay('This drill needs the gyro, and no readings are arriving. Twist a face to wake the cube.','bad');return;}
   const target=drillAlg().split(' ');
-  rep_={part,target,need:E.simulate(target).moves.length,moves:[],gyro:fresh?[[Date.now()-400,...lastQ]]:[],home:lastQ&&lastQ.slice()};dsay('Go');paintDrills();}
+  lookNow(1500);rep_={part,target,start:cube.slice(),cam:camBuf.slice(),need:E.simulate(target).moves.length,moves:[],gyro:fresh?[[Date.now()-400,...lastQ]]:[],home:lastQ&&lastQ.slice()};dsay('Go');paintDrills();}
 function drillMove(m,local,ct){if(!rep_)return;rep_.moves.push({m,local,ct});dsay('');paintDrills();
   clearTimeout(repTimer);repTimer=setTimeout(finishRep,rep_.moves.length>=rep_.need?450:3000);}
 const agreement=(s,fit)=>{if(!fit||(s.gyro||[]).length<2)return null;const m=((fit.feats.gyroPre||0)+(fit.feats.gyroPost||0))/(2*Math.max(1,s.moves.length));return Math.max(0,Math.round(100*(1-m)));};
-const readOf=(s,track)=>E.interpret(s.moves,track,model.cfg,{stage:s.stage,algs:E.parseUserAlgs(model.algs),w:drillWeights()});
+const camOpts=s=>({cam:s.cam||null,camStart:s.start?s.start.split(''):null});
+const readOf=(s,track,over={})=>E.interpret(s.moves,track,model.cfg,{stage:s.stage,algs:E.parseUserAlgs(model.algs),w:drillWeights(),...camOpts(s),...over});
+// what each source of evidence says on its own, and together
+function evidence(s){const track=E.gyroTrack(s.gyro,s.home,s.axes),run=(tr,cam)=>{try{return readOf(s,tr,{cam}).map(x=>x.tok);}catch(e){return null;}};
+  return {both:run(track,s.cam||null),gyro:s.gyro&&s.gyro.length>1?run(track,null):null,camera:s.cam&&s.cam.frames&&s.cam.frames.length?run([],s.cam):null};}
 async function finishRep(){clearTimeout(repTimer);const r=rep_;rep_=null;if(!r||!r.moves.length){paintDrills();return;}
   const moves=timestamps(r.moves),t0=moves[0].t,stage=DRILLS[r.part].stage;
   // the grip held just before the first turn is the starting orientation
   let home=r.home;for(const g of r.gyro)if(g[0]<=moves[0].t-100)home=g.slice(1);
-  const s={id:Date.now(),part:r.part,drill:true,stage,moves:moves.map(x=>({m:x.m,t:x.t-t0})),gyro:r.gyro.map(g=>[Math.round(g[0]-t0),...g.slice(1)]),home,axes:model.axes,final:r.target};
+  const s={id:Date.now(),part:r.part,drill:true,stage,moves:moves.map(x=>({m:x.m,t:x.t-t0})),gyro:r.gyro.map(g=>[Math.round(g[0]-t0),...g.slice(1)]),home,axes:model.axes,final:r.target,start:r.start.join('')};
+  s.cam=r.cam&&r.cam.length?{view:camCfg().view,frames:r.cam.map(f=>[Math.round(f[0]-t0),...f.slice(1)]).filter(f=>f[0]>-1500&&f[0]<s.moves.at(-1).t+500)}:null;
+  if(s.cam&&!s.cam.frames.length)s.cam=null;
   const track=E.gyroTrack(s.gyro,s.home,s.axes),sent=r.moves.map(x=>x.m);
-  let fit=null;try{fit=E.decode(s.moves,track,model.cfg,{target:s.final,stage,algs:E.parseUserAlgs(model.algs)});}catch(e){note(e.message);}
+  let fit=null;try{fit=E.decode(s.moves,track,model.cfg,{target:s.final,stage,algs:E.parseUserAlgs(model.algs),...camOpts(s)});}catch(e){note(e.message);}
   const read=readOf(s,track).map(x=>x.tok);
-  lastRep={s,part:r.part,sent,fit,read,after:null,agree:agreement(s,fit),need:r.need};
+  lastRep={s,part:r.part,sent,fit,read,after:null,agree:agreement(s,fit),need:r.need,ev:evidence(s)};
   if(!fit){dsay('Not saved: the cube sent '+sent.length+' turns and this drill needs '+r.need+', or they were not these moves. Try again.','bad');paintDrills();return;}
   s.agree=lastRep.agree;model.drills.push(s);const mine=repsOf(r.part);if(mine.length>200)model.drills.splice(model.drills.indexOf(mine[0]),1);
   turnIndex[r.part]=(turnIndex[r.part]??mine.length-1)+1;await saveModel();
@@ -1221,17 +1227,19 @@ function trainDrill(p){if(drilling.has(p)){drillAgain.add(p);return;}
   if(!samples.length){delete model.drillW[p];delete model.drillInfo[p];saveModel();paintDrills();learnNow(false);return;}
   drilling.add(p);paintLearn();
   const body='let cfg=d.cfg,r,patch=null,timing=null;'+
-   'const mism=c=>{let e=0,n=0;for(const s of d.samples){if((s.gyro||[]).length<2)continue;n++;const f=Engine.decode(s.moves,Engine.gyroTrack(s.gyro,s.home,s.axes),c,{target:s.final,stage:s.stage,algs:s.algs});'+
+   'const mism=c=>{let e=0,n=0;for(const s of d.samples){if((s.gyro||[]).length<2)continue;n++;const f=Engine.decode(s.moves,Engine.gyroTrack(s.gyro,s.home,s.axes),c,{target:s.final,stage:s.stage,algs:s.algs,cam:s.cam,camStart:s.start?s.start.split(""):null});'+
    'e+=f?((f.feats.gyroPre||0)+(f.feats.gyroPost||0))/(2*Math.max(1,s.moves.length)):1;}return n?e/n:0;};'+
    'if(d.part==="rotations"||d.part==="wide"){const e0=mism(cfg);let bc=cfg,be=e0;for(const lagMs of [30,60,100,150,220])for(const preMs of [100,160,240]){const c={...cfg,lagMs,preMs},e=mism(c);if(e<be-.002){be=e;bc=c;}}'+
-   'patch={lagMs:bc.lagMs??60,preMs:bc.preMs??160};timing={lagMs:patch.lagMs,preMs:patch.preMs,e0,e1:be};cfg=bc;}'+
+   'patch={lagMs:bc.lagMs??60,preMs:bc.preMs??160};timing={lagMs:patch.lagMs,preMs:patch.preMs,e0,e1:be};cfg=bc;'+
+   'if(d.part==="rotations"&&d.samples.some(s=>s.cam&&s.start)){const ok=c=>d.samples.filter(s=>s.cam&&s.start&&Engine.interpret(s.moves,Engine.gyroTrack(s.gyro,s.home,s.axes),c,{stage:s.stage,algs:s.algs,cam:s.cam,camStart:s.start.split("")}).map(x=>x.tok).join(" ")===s.final.join(" ")).length;'+
+   'let bw=cfg.wCam??5,bn=ok(cfg);const n0=bn;for(const w of [0,2,5,9,14]){const n=ok({...cfg,wCam:w});if(n>bn){bn=n;bw=w;}}patch.wCam=bw;cfg={...cfg,wCam:bw};timing.wCam=bw;timing.camN=d.samples.filter(s=>s.cam&&s.start).length;timing.camOk0=n0;timing.camOk1=bn;}}'+
    'if(d.part==="doubles"){let best=-1;for(const doubleMs of [cfg.doubleMs||280,200,360,450]){const t=Engine.trainPart(d.part,d.samples,{...cfg,doubleMs});if(t.after>best){best=t.after;r=t;patch={doubleMs};}}}'+
    'else r=Engine.trainPart(d.part,d.samples,cfg);postMessage({...r,patch,timing});';
   try{inWorker(body,{part:p,samples,cfg:model.cfg},async r=>{
       const old=model.drillInfo[p];model.drillW[p]=r.w;if(r.patch)model.cfg={...model.cfg,...r.patch};
       model.drillInfo[p]={before:r.before,after:r.after,n:r.n,timing:r.timing||null,doubleMs:r.patch?.doubleMs??null,hist:[...(old?.hist||[]),r.after/r.n].slice(-40)};
       await saveModel();
-      if(lastRep&&lastRep.part===p){const track=E.gyroTrack(lastRep.s.gyro,lastRep.s.home,lastRep.s.axes);lastRep.after=readOf(lastRep.s,track).map(x=>x.tok);}
+      if(lastRep&&lastRep.part===p){const track=E.gyroTrack(lastRep.s.gyro,lastRep.s.home,lastRep.s.axes);lastRep.after=readOf(lastRep.s,track).map(x=>x.tok);lastRep.ev=evidence(lastRep.s);}
       paintDrills();done();learnNow(false);},
     m=>{dsay('Training failed: '+m,'bad');done();paintLearn();});}catch(e){done();dsay('Background training unavailable','bad');}}
 // ---- what the last rep looked like, and what it has learned
@@ -1241,6 +1249,8 @@ function readRow(label,toks,target){let bad=new Set();if(!sameToks(toks,target))
 function paintResult(){const L=lastRep&&lastRep.part===part?lastRep:null;$('dresult').hidden=!L;if(!L)return;
   const t=L.s.final,ok=sameToks(L.read,t);let h='<div class="rd"><b>You did</b><span>'+t.map(x=>chip(x)).join('')+'</span></div>'+readRow('It read',L.read,t);
   if(L.after&&!ok)h+=readRow('Now it reads',L.after,t);
+  if(L.ev&&(part==='rotations'||part==='wide')){h+='<h2 style="margin-top:12px">What each sensor says</h2>'+(L.ev.gyro?readRow('Gyro alone',L.ev.gyro,t):'<div class="rd dim"><b>Gyro alone</b>No gyro readings for this rep.</div>')+
+     (L.ev.camera?readRow('Camera alone',L.ev.camera,t):'<div class="rd dim"><b>Camera alone</b>'+(camOn?'The camera saw no frames. It only looks after a big movement, so turn the cube a little more clearly.':'Camera is off. Start it in Settings to teach it from the picture as well.')+'</div>')+readRow('Both together',L.ev.both||L.read,t);}
   const verdict=!L.fit?'<span class="bad">Not saved. The cube sent '+L.sent.length+' turns ('+esc(L.sent.join(' '))+') and these moves need '+L.need+'.</span>':ok?'<span class="ok">Read correctly. This rep reinforces it.</span>':!L.after?'<span class="dim">It misread this one. Learning from it…</span>':sameToks(L.after,t)?'<span class="ok">It misread this one, and after learning from it, it now reads it correctly.</span>':'<span class="bad">Still misread after learning from it. A few more reps of this drill will help.</span>';
   h+='<div class="verdict">'+verdict+'</div>';
   if(L.agree!=null)h+='<div class="cmp"><span>Gyro match</span><span class="lb"><i style="width:'+L.agree+'%;background:'+(L.agree>=70?'var(--ok)':'var(--bad)')+'"></i></span><b>'+L.agree+'%</b></div>';
@@ -1274,6 +1284,7 @@ function paintLearn(){const i=model.drillInfo[part],n=repsOf(part).length,B=$('d
    '<div class="cmp"><span style="width:92px">After</span><span class="lb"><i style="width:'+pct(i.after)+'%;background:var(--ok)"></i></span><b>'+i.after+' of '+i.n+'</b></div><div class="dim">Reps it reads exactly right, without being told the answer.</div>';
   if(i.hist&&i.hist.length>2)h+='<svg viewBox="0 0 200 44" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Accuracy after each training run"><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="'+i.hist.map((v,k)=>(4+192*k/(i.hist.length-1)).toFixed(1)+','+(40-36*v).toFixed(1)).join(' ')+'"/></svg><div class="dim">Accuracy after each training run</div>';
   const T2=i.timing;if(T2)h+='<p>Gyro timing: it now looks '+T2.preMs+' ms before and '+T2.lagMs+' ms after each turn'+(T2.e1<T2.e0-.01?', which cut the gyro disagreement from '+Math.round(100*T2.e0)+'% to '+Math.round(100*T2.e1)+'%.':'.')+'</p>';
+  if(T2&&T2.wCam!=null)h+='<p>Camera trust: weight '+T2.wCam+' (default 5), from '+T2.camN+' rep'+(T2.camN>1?'s':'')+' with camera frames'+(T2.camOk1>T2.camOk0?', which raised exact reads from '+T2.camOk0+' to '+T2.camOk1+'.':'.')+'</p>';
   if(i.doubleMs)h+='<p>A repeated turn within '+i.doubleMs+' ms counts as one double turn.</p>';
   const w=Object.entries(model.drillW[part]||{}).filter(([k,v])=>Math.abs(v)>.05).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,6);
   if(w.length){const mx=Math.max(...w.map(x=>Math.abs(x[1])));h+='<h2 style="margin-top:14px">Biggest changes</h2>'+w.map(([k,v])=>'<div class="lr"><span>'+esc(human(k))+'</span><span class="lb"><span class="mid"></span><i style="'+(v<0?'right:50%;width:'+(50*-v/mx)+'%;background:var(--ok)':'left:50%;width:'+(50*v/mx)+'%;background:var(--a2)')+'"></i></span><span class="dim">'+(v<0?'favours':'avoids')+'</span></div>').join('')+'<div class="dim">Green means it now prefers reading it that way. Pink means it avoids it.</div>';}
