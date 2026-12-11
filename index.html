@@ -292,7 +292,8 @@ const invert=ts=>ts.slice().reverse().map(t=>{const p=parseTok(t);return tok(p.b
 const I='URFDLB';
 const rotFace=(f,axis,amt)=>{let v=N[f];for(let i=0;i<amt;i++)v=turnVec(v,N[axis]);return faceOf(v);};
 const AX={x:'R',y:'U',z:'F'};
-const rotO=(o,t)=>{const p=parseTok(t);return [...o].map(f=>rotFace(f,AX[p.base],p.amt)).join('');};
+const ROTO=new Map();
+const rotO=(o,t)=>{const key=o+t;let r=ROTO.get(key);if(r===undefined){const p=parseTok(t);r=[...o].map(f=>rotFace(f,AX[p.base],p.amt)).join('');ROTO.set(key,r);}return r;};
 const PATH=new Map([[I,[]]]);
 {const gens=['y','y\'','x','x\'','z','z\'','y2','x2','z2'];let front=[I];
  while(front.length){const next=[];for(const o of front)for(const g of gens){const n=rotO(o,g);if(!PATH.has(n)){PATH.set(n,[...PATH.get(o),g]);next.push(n);}}front=next;}}
@@ -474,7 +475,7 @@ function gyroTrack(gyro,home,axes=DEFAULT_AXES,tau=1500){if(!gyro||!gyro.length|
     return {t,M};});}
 function sample(track,t){let lo=0,hi=track.length-1;while(lo<hi){const m=(lo+hi+1)>>1;track[m].t<=t?lo=m:hi=m-1;}return track[lo].M;}
 
-const DEFAULTS={sliceMs:60,doubleMs:280,lagMs:60,preMs:160,wGyro:2.5,wRot:1.5,wWide:.6,anchor:1,offCross:1.2,mustCross:8,wSlot:.5,tipCost:2,yawSearch:1,sqCost:1,yawCost:6,wCam:5};
+const DEFAULTS={sliceMs:60,doubleMs:280,lagMs:80,preMs:160,tailMs:40,headMs:90,headF:0,lagPen:.02,wDwell:3,wTime:2,algStart:1,lagSearch:[110,140],beam:9,beamB:5,wGyro:8,wRot:1.5,wWide:.6,anchor:1,offCross:1.2,offCrossLL:1.2,mustCross:8,wSlot:.5,tipCost:2,yawSearch:1,sqCost:1,yawCost:6,wCam:5};
 const ROTNAME={R:['x',false],L:['x',true],U:['y',false],D:['y',true],F:['z',false],B:['z',true]};
 const rotFor=(face,amt)=>{const [r,inv]=ROTNAME[face];return tok(r,inv?4-amt:amt);};
 const SLICE={x:['M','L','R'],y:['E','D','U'],z:['S','F','B']};
@@ -493,7 +494,7 @@ function senseTok(o,t){const key=o+t;let r=SENSE.get(key);if(r)return r;const {b
   SENSE.set(key,r);return r;}
 // does the raw stream starting at k contain this token? returns number of raw turns used
 function eat(moves,k,g){const flip=m=>{const p=parseTok(m);return tok(p.base,4-p.amt);};
-  const one=(j,set)=>set.every((_,n)=>moves[j+n])&&set.slice().sort().join()===set.map((_,n)=>moves[j+n].m).sort().join();
+  const one=(j,set)=>{if(set.length===1)return !!moves[j]&&moves[j].m===set[0];if(!(moves[j]&&moves[j+1]))return false;const a=moves[j].m,b=moves[j+1].m;return (a===set[0]&&b===set[1])||(a===set[1]&&b===set[0]);};
   if(!g.dbl)return one(k,g.moves)?g.moves.length:0;
   const n=g.moves.length;for(const first of [g.moves,g.moves.map(flip)])if(one(k,first)&&one(k+n,first))return 2*n;
   return 0;}
@@ -502,6 +503,7 @@ const FACECOST={U:0,R:0,F:.35,L:.2,D:.4,B:1.2,M:0,E:.9,S:.9,r:.1,l:.5,u:.4,d:.2,
 function rotCost(a,b){if(a===b)return 0;const seq=between(a,b);
   return seq.length>1?3:{y:1.2,"y'":1.2,y2:1.9,x:1.7,"x'":1.7,x2:2.1,z:2.2,"z'":2.2,z2:2.8}[seq[0]];}
 const ROT=new Map(ORIENTS.map(a=>[a,ORIENTS.map(b=>rotCost(a,b))]));
+const BTYPE=new Map(ORIENTS.map(a=>[a,ORIENTS.map(b=>{if(a===b)return null;const r=between(a,b);return r.length>1?'multi':r[0];})]));
 
 // index of the first raw turn after F2L is finished, and the colour used for cross
 function lastLayerStart(start,moves){if(!start)return null;let found=null;
@@ -591,80 +593,127 @@ function findCube(px,w,h,protos,bg,last){const C=8,cw=Math.floor(w/C),ch=Math.fl
 // moves: [{m:"R'", t}] as the sensors report them. Searches every grip sequence at once and keeps the
 // cheapest explanation. Cost = built-in priors + weights learned from corrections (opts.w).
 // opts.target restricts the search to explanations that spell exactly those tokens (used for training).
+// ---- dense gyro evidence. Every reading is compared with all 24 grips and summed over time, so any stretch of
+// time can be priced as "the cube was held in grip a" or "it turned from a to b somewhere in here".
+const DCAP=1.3;
+function prep(track){if(track._prep)return track._prep;const S=track.length,t=new Float64Array(S),A=new Float64Array(S+1),P=ORIENTS.map(()=>new Float64Array(S+1));
+  for(let s=0;s<S;s++){t[s]=track[s].t;const w=Math.min(100,Math.max(8,((track[Math.min(S-1,s+1)].t-track[Math.max(0,s-1)].t)/2)||33))/100,M=track[s].M;
+    for(let oi=0;oi<24;oi++){const d=Math.min(DCAP,(3-score(M,MATS[oi][1]))/2);P[oi][s+1]=P[oi][s]+w*d;}}
+  for(let s=1;s<S;s++)A[s]=A[s-1]+Math.acos(Math.max(-1,Math.min(1,(score(track[s-1].M,track[s].M)-1)/2)));A[S]=A[S-1]||0;
+  Object.defineProperty(track,'_prep',{value:{t,P,A,S},enumerable:false});return track._prep;}
+const NOF=[],PRE=new WeakMap();
+const binE=ms=>ms<25?'a':ms<55?'b':ms<95?'c':ms<150?'d':ms<250?'e':'f';
+const binW=ms=>ms<-100?'a':ms<-60?'b':ms<-30?'c':ms<0?'d':ms<30?'e':'f';
+// physical priors: a separate rotation takes time, so it cannot finish just as the next turn lands; a wide move
+// turns the cube together with its raw turn, so the change should sit close to it
+const RTP={a:1.2,b:.5,c:0,d:0,e:0,f:0},WTP={a:1,b:.3,c:0,d:0,e:.1,f:.8};
+// the raw turn(s) an alg starts with when its first move is made from grip o, to skip algs that cannot match
+function firstRaw(alg,o){const c=alg._fr||(alg._fr=new Map());let r=c.get(o);if(r!==undefined)return r;r=null;let g=o;
+  for(const t of alg.tokens){const sn=senseTok(g,t);if(!sn.groups.length){g=sn.o;continue;}
+    const m=sn.groups[0].moves,fl=x=>{const p=parseTok(x);return tok(p.base,4-p.amt);};
+    r=sn.groups[0].dbl?[...m,...m.map(fl)]:m.slice();break;}
+  c.set(o,r);return r;}
 function decode(moves,track,cfg,opts={}){cfg={...DEFAULTS,...cfg};const n=moves.length,T=opts.target||null,w8=opts.w||{};
   if(!n)return {list:[],feats:{}};
-  const info=phases(opts.start,moves),marks=milestones(opts.start,moves,info.c);
-  if(cfg.anchor)track=anchorTrack(track,marks,moves,info.c);
-  const gyro=track&&track.length>0;
-  const memo=new Map();const g1=(o,t)=>{if(!gyro)return 0;let m=memo.get(t);if(!m){const M=sample(track,t);memo.set(t,m=ORIENTS.map(p=>(3-score(M,MATS_BY.get(p)))/2));}return m[OI.get(o)];};
-  const wPre=Math.max(.3,cfg.wGyro+(w8.gyroPre||0)),wPost=Math.max(.3,cfg.wGyro+(w8.gyroPost||0));
-  const preT=k=>Math.max(moves[Math.min(k,n-1)].t-cfg.preMs,k?moves[k-1].t:-1e9),postT=(k,last)=>Math.min(moves[last].t+cfg.lagMs,moves[last+1]?moves[last+1].t+cfg.lagMs/2:1e12);
+  let pre=PRE.get(moves);if(!pre||pre.start!==opts.start){const info0=phases(opts.start,moves);pre={start:opts.start,info:info0,marks:milestones(opts.start,moves,info0.c),anch:new WeakMap()};PRE.set(moves,pre);}
+  const info=pre.info,marks=pre.marks;
+  if(cfg.anchor&&track&&track.length){let a=pre.anch.get(track);if(!a){a=anchorTrack(track,marks,moves,info.c);pre.anch.set(track,a);}track=a;}
+  const gyro=!!(track&&track.length>0),G=gyro?prep(track):null,lag=cfg.lagMs,TAIL=cfg.tailMs,HEAD=cfg.headMs;
+  const wE=Math.max(.2,cfg.wGyro+(w8.gyroE||0)),wW=Math.max(.2,cfg.wGyro+(w8.gyroW||0)),wD=Math.max(0,cfg.wDwell+(w8.dwell||0));
   const {c:cross,ll,prog}=info,ph=opts.stage?Array(n).fill(opts.stage):info.ph,mine=opts.algs||[];
   const ci=cross?F.indexOf(cross):-1,crossAt=marks.length?marks[0].k:1e9;
   // cost of finishing a unit (raw turns k..k2) in grip g
-  const grip=(k,k2,g)=>{if(ci<0)return {c:0,f:[]};const down=g[ci]==='D';let c=down?0:(k2>crossAt?cfg.offCross:cfg.offCross/3),f=[];
+  const grip=(k,k2,g)=>{if(ci<0)return {c:0,f:[]};const down=g[ci]==='D';let c=down?0:(k2>crossAt?(ph[k]==='ll'?cfg.offCrossLL:cfg.offCross):cfg.offCross/3),f=[];
     for(const mk of marks){if(mk.k<=k||mk.k>k2)continue;
       if(!down)c+=cfg.mustCross;else for(const sl of mk.slots){const at=slotAt(g,sl);c+=SLOTCOST[at]*cfg.wSlot;f.push('slot|'+at);}}
     return {c:c+W(f),f};};
   const W=keys=>keys.reduce((a,k)=>a+(w8[k]||0),0);
   const seen=camTable(opts.camStart||opts.start,moves,opts.cam),look=(i,o)=>seen&&seen[i]?cfg.wCam*seen[i][OI.get(o)]:0;
   const lookSpan=(k,used,o,end)=>{let c=look(k,o);for(let i=k+1;i<k+used;i++)c+=look(i,end);return c;};
-  const best=Array.from({length:n+1},()=>new Map());
-  const relax=(k,o,j,cost,node)=>{const key=T?o+j:o,c=best[k].get(key);if(!c||cost<c.cost)best[k].set(key,{o,j,cost,node});};
+  // ---- gyro prices
+  const ix=t=>{const x=t+lag;let lo=0,hi=G.S;while(lo<hi){const m=(lo+hi)>>1;G.t[m]<x?lo=m+1:hi=m;}return lo;};
+  const tauOf=(c,i0,i1,t0,t1)=>{let x;if(c<=i0)x=t0>-1e11?t0:G.t[Math.min(i0,G.S-1)]-lag-30;else if(c>=G.S)x=G.t[G.S-1]-lag;else x=(G.t[c-1]+G.t[c])/2-lag;return Math.min(t1,Math.max(t0,x));};
+  const change=(a,b,i0,i1)=>{const Pa=G.P[a],Pb=G.P[b];let best=1e18,lo=i0,hi=i0;for(let c=i0;c<=i1;c++){const v=Pa[c]-Pb[c];if(v<best-1e-9){best=v;lo=hi=c;}else if(v<best+1e-9)hi=c;}return [best-Pa[i0]+Pb[i1],(lo+hi)>>1];};
+  const memo=new Map();
+  // the stretch before a unit (grip a to b, anywhere) and the unit's own window (b to c, near its turns)
+  const seg=(prev,A,B,k,k2,C,head)=>{if(!gyro)return {c:0,f:NOF,e:0,w:0,dw:0};
+    const t0=prev<0?-1e12:moves[prev].t+TAIL,t1=Math.max(t0,moves[k].t-head),t2=Math.max(t1,moves[k2-1].t+TAIL),
+      i0=prev<0?0:ix(t0),i1=Math.max(i0,ix(t1)),i2=Math.max(i1,ix(t2)),a=OI.get(A),b=OI.get(B),c=OI.get(C);let e=0,w=0,f=NOF,tE=null,tW=null,cE=0,cW=0,bE=null,bW=null;
+    if(i1>i0){if(a===b)e=G.P[a][i1]-G.P[a][i0];else{const key=((i0*G.S+i1)*24+a)*24+b;let r=memo.get(key);if(!r){const [cost,cc]=change(a,b,i0,i1);r={cost,cc,tau:tauOf(cc,i0,i1,t0,t1)};memo.set(key,r);}
+      e=r.cost;tE=r.tau;cE=r.cc;bE=binE(moves[k].t-r.tau);f=['rt|'+bE];}}
+    if(i2>i1){if(b===c)w=G.P[b][i2]-G.P[b][i1];else{const key=-(((i1*G.S+i2)*24+b)*24+c)-1;let r=memo.get(key);if(!r){const [cost,cc]=change(b,c,i1,i2);r={cost,cc,tau:tauOf(cc,i1,i2,t1,t2)};memo.set(key,r);}
+      w=r.cost;tW=r.tau;cW=r.cc;bW=binW(r.tau-moves[k].t);f=f.concat('wt|'+bW);}}
+    // a grip that is only passed through (a half turn seen as two quarter turns) is not held long enough to count
+    let dw=0;if(tE!=null&&tW!=null&&cW>cE){const trav=G.A[cW]-G.A[cE];dw=Math.min(1.5,Math.max(0,(trav-.3)/1));}
+    return {c:wE*e+wW*w+wD*dw+cfg.wTime*((bE?RTP[bE]:0)+(bW?WTP[bW]:0)),f,e,w,dw,tE,tW};};
+  // just the stretch before, for pruning
+  const eOnly=(prev,A,B,k)=>{if(!gyro)return 0;const t0=prev<0?-1e12:moves[prev].t+TAIL,t1=Math.max(t0,moves[k].t),i0=prev<0?0:ix(t0),i1=Math.max(i0,ix(t1)),a=OI.get(A),b=OI.get(B);
+    if(i1<=i0)return 0;if(a===b)return G.P[a][i1]-G.P[a][i0];return change(a,b,i0,i1)[0];};
+  const best=Array.from({length:n+1},()=>new Map()),IDX=new Map();
+  const relax=(k,o,j,cost,mk)=>{const key=T?o+j:o,c=best[k].get(key);if(!c||cost<c.cost)best[k].set(key,{o,j,cost,node:mk()});};
   best[0].set(T?I+0:I,{o:I,j:0,cost:0,node:null});
   // match tokens against the correction; returns new position or -1
   const take=(j,toks)=>{if(!T)return 0;for(const t of toks)if(T[j++]!==t)return -1;return j;};
   const rotTo=(o0,o,j)=>{if(!T)return 0;if(o0===o)return j;let g=o0;for(let m=0;m<3;m++){const t=T[j+m];if(!t||!'xyz'.includes(t[0]))return -1;g=rotO(g,t);if(g===o)return j+m+1;}return -1;};
   for(let k=0;k<n;k++){if(!best[k].size)continue;
     const e=moves[k],p=parseTok(e.m),nx=moves[k+1],P=ph[k];
-    const gap=k?e.t-moves[k-1].t:1e4,pause=gap>260?.7:1;
-    const into=[];
-    for(let oi=0;oi<24;oi++){const o=ORIENTS[oi];const found=new Map();
-      for(const v of best[k].values()){const j=rotTo(v.o,o,v.j);if(j<0)continue;let x=v.cost,rf=null;
-        if(v.o!==o){const r=between(v.o,o),type=r.length>1?'multi':r[0];rf=k?['r|'+type+'|'+P,'r|'+type+'|*','rp|'+type+'|'+gapB(gap)]:['r0|'+type];
-          x+=(k?ROT.get(v.o)[oi]*cfg.wRot*pause:ROT.get(v.o)[oi]*(gyro||seen?.1:3))+W(rf);if(k>=crossAt&&type[0]!=='y')x+=cfg.tipCost;}
-        const c=found.get(j);if(!c||x<c.c)found.set(j,{o,j,c:x,prev:v,rf});}
-      into.push(...found.values());}
+    const gap=k?e.t-moves[k-1].t:1e4,pause=gap>260?.7:1,gb=gapB(gap),rfk=new Map();
+    let lim=1e18;for(const v of best[k].values())if(v.cost<lim)lim=v.cost;lim+=cfg.beam;
+    // every (previous grip, grip held when the turn starts) worth considering
+    const pairs=[];
+    for(const v of best[k].values()){if(v.cost>lim)continue;const cand=[];
+      for(let oi=0;oi<24;oi++){const o=ORIENTS[oi],j=rotTo(v.o,o,v.j);if(j<0)continue;let x=v.cost,rf=null;
+        if(v.o!==o){const type=BTYPE.get(v.o)[oi];let rr=rfk.get(type);if(!rr){const f0=k?['r|'+type+'|'+P,'r|'+type+'|*','rp|'+type+'|'+gb]:['r0|'+type];rr={rf:f0,w:W(f0)};rfk.set(type,rr);}rf=rr.rf;
+          x+=(k?ROT.get(v.o)[oi]*cfg.wRot*pause:ROT.get(v.o)[oi]*(gyro||seen?.1:3))+rr.w;if(k>=crossAt&&type[0]!=='y')x+=cfg.tipCost;}
+        cand.push({o,j,x,rf,prev:v,s:x-v.cost+wE*eOnly(k-1,v.o,o,k)});}
+      let ms=1e18;for(const c of cand)if(c.s<ms)ms=c.s;
+      for(const c of cand)if(c.s<=ms+cfg.beamB)pairs.push(c);}
     const dbl=nx&&nx.m===e.m&&nx.t-e.t<=cfg.doubleMs;
     const pairAt=i=>{const a=moves[i],b=moves[i+1];if(!a||!b)return false;const q=parseTok(a.m);return b.m[0]===OPP[q.base]&&parseTok(b.m).amt===4-q.amt&&b.t-a.t<=cfg.sliceMs;};
     const slice=pairAt(k),slice2=slice&&pairAt(k+2)&&[e.m,nx.m].sort().join()===[moves[k+2].m,moves[k+3].m].sort().join();
-    const pre=preT(k),cand=new Map();
-    for(const st of into){const o=st.o,base=st.c+wPre*g1(o,pre),hand=o[F.indexOf(p.base)];
-      const unit=(token,used,end,extra,kind)=>{const j=take(st.j,[token]);if(j<0)return;
+    for(const st of pairs){const o=st.o,hand=o[F.indexOf(p.base)];
+      const unit=(token,used,end,extra,kind,head)=>{const j=take(st.j,[token]);if(j<0)return;
         const f=['m|'+parseTok(token).base+'|'+P,'m|'+parseTok(token).base+'|*','u|'+kind+'|'+gapB(gap),'n|'+kind+'|'+gapB(used>1?moves[k+used-1].t-e.t:nx?nx.t-e.t:1e4)];
-        const post=postT(k,k+used-1),gp=grip(k,k+used,end);relax(k+used,end,j,base+extra+W(f)+gp.c+lookSpan(k,used,o,end)+wPost*g1(end,post),{k,prev:st,toks:[[token,moves[k+used-1].t]],f:f.concat(gp.f),g:[[o,pre,end,post]]});};
+        const sg=seg(k-1,st.prev.o,o,k,k+used,end,head),gp=grip(k,k+used,end);
+        relax(k+used,end,j,st.x+extra+W(f)+W(sg.f)+sg.c+gp.c+lookSpan(k,used,o,end),()=>({k,prev:st,toks:[[token,moves[k+used-1].t]],f:f.concat(sg.f,gp.f),gf:[['gyroE',sg.e],['gyroW',sg.w],['dwell',sg.dw]],tau:[sg.tE,sg.tW]}));};
       const w=WIDE[hand],wideEnd=a=>rotO(o,rotFor(w.toUpperCase(),a));
-      unit(tok(hand,p.amt),1,o,FACECOST[hand],'face');
-      unit(tok(w,p.amt),1,wideEnd(p.amt),FACECOST[w]+cfg.wWide,'wide');
-      if(dbl){unit(hand+'2',2,o,FACECOST[hand]*2,'face2');unit(w+'2',2,wideEnd(2),FACECOST[w]*2+cfg.wWide,'wide2');}
+      unit(tok(hand,p.amt),1,o,FACECOST[hand],'face',cfg.headF);
+      unit(tok(w,p.amt),1,wideEnd(p.amt),FACECOST[w]+cfg.wWide,'wide',HEAD);
+      if(dbl){unit(hand+'2',2,o,FACECOST[hand]*2,'face2',cfg.headF);unit(w+'2',2,wideEnd(2),FACECOST[w]*2+cfg.wWide,'wide2',HEAD);}
       if(slice){for(const [axis,[name,follow]] of Object.entries(SLICE)){if(ROTNAME[hand][0]!==axis)continue;
-          const amt=hand===follow?4-p.amt:p.amt,end=rotO(o,rotFor(follow,amt));unit(tok(name,amt),2,end,FACECOST[name]-.1,'slice');
-          if(slice2){const half=rotO(end,rotFor(follow,amt));unit(name+'2',4,half,FACECOST[name]*2-.3,'slice2');}}}
+          const amt=hand===follow?4-p.amt:p.amt,end=rotO(o,rotFor(follow,amt));unit(tok(name,amt),2,end,FACECOST[name]-.1,'slice',HEAD);
+          if(slice2){const half=rotO(end,rotFor(follow,amt));unit(name+'2',4,half,FACECOST[name]*2-.3,'slice2',HEAD);}}}
     }
     // known algorithms, tried as a whole
     const inLL=ll!=null&&k>=ll,inF2L=P==='f2l';
     const pool=inLL?[...LIB,...mine]:inF2L?[...FLIB,...mine]:mine;
-    for(const alg of pool){const isF=alg.set==='F2L';
-      for(const st of into){const o=st.o;if((inLL||isF)&&o[F.indexOf(cross)]!=='D')continue;
-        let g=o,j=k,cost=st.c-(alg.set==='mine'?3:isF?1:1.8),ok=true;const toks=[],gl=[];
+    // an alg may open with its own rotation, so it also starts from the grip held before any rotation (the pair beam above would drop it)
+    const starts=pairs.slice();if(cfg.algStart)for(const v of best[k].values()){if(v.cost>lim)continue;if(!pairs.some(q=>q.prev===v&&q.o===v.o))starts.push({o:v.o,j:v.j,x:v.cost,rf:null,prev:v,s:0});}
+    const poolKey=inLL?'ll':inF2L?'f2l':'mine';
+    for(const st of starts){if((inLL||inF2L)&&st.o[ci]!=='D')continue;
+      const ik=poolKey+st.o;let cands=IDX.get(ik);if(!cands){cands=new Map();for(const alg of pool){const fr=firstRaw(alg,st.o);if(!fr)continue;for(const r of new Set(fr)){const l=cands.get(r);l?l.push(alg):cands.set(r,[alg]);}}IDX.set(ik,cands);}
+      for(const alg of cands.get(e.m)||NOF){const isF=alg.set==='F2L';
+        let g=st.o,gPost=st.prev.o,j=k,cost=st.x-(alg.set==='mine'?3:isF?1:1.8),ok=true,lastTok=0;const toks=[],gf=[0,0,0],tf=[];
         for(const t of alg.tokens){const sn=senseTok(g,t);if(!sn.groups.length){toks.push([t,moves[Math.min(j,n-1)].t]);g=sn.o;continue;}
           const used=eat(moves,j,sn.groups[0]);if(!used){ok=false;break;}
-          const a=preT(j),b=postT(j,j+used-1);cost+=wPre*g1(g,a)+wPost*g1(sn.o,b)+lookSpan(j,used,g,sn.o);gl.push([g,a,sn.o,b]);j+=used;g=sn.o;toks.push([t,moves[j-1].t]);}
-        if(!ok||j<=k)continue;
+          const sg=seg(j-1,gPost,g,j,j+used,sn.o,sn.o===g?cfg.headF:HEAD);cost+=sg.c+lookSpan(j,used,g,sn.o);gf[0]+=sg.e;gf[1]+=sg.w;gf[2]+=sg.dw;for(const x of sg.f)tf.push(x);
+          j+=used;g=sn.o;gPost=g;toks.push([t,moves[j-1].t]);lastTok=toks.length;}
+        if(!ok||j<=k)continue;toks.length=lastTok;
         if(isF&&!(prog[j]>prog[k]))continue; // an F2L alg must actually finish a pair
         const jt=take(st.j,toks.map(x=>x[0]));if(jt<0)continue;
         const f=['alg|'+alg.set,...toks.flatMap(x=>['m|'+parseTok(x[0]).base+'|'+P,'m|'+parseTok(x[0]).base+'|*'])];
-        const gp=grip(k,j,g);relax(j,g,jt,cost+W(f)+gp.c,{k,prev:st,toks,f:f.concat(gp.f),g:gl});}}
+        const gp=grip(k,j,gPost);relax(j,gPost,jt,cost+W(f)+W(tf)+gp.c,()=>({k,prev:st,toks,f:f.concat(tf,gp.f),gf:[['gyroE',gf[0]],['gyroW',gf[1]],['dwell',gf[2]]]}));}}
   }
-  let end=null;for(const v of best[n].values())if((!T||v.j===T.length)&&(!end||v.cost<end.cost))end=v;
+  let end=null;for(const v of best[n].values())if((!T||v.j===T.length||T.slice(v.j).every(t=>'xyz'.includes(t[0])))&&(!end||v.cost<end.cost))end=v;
   if(!end)return null;
-  const parts=[];for(let v=end;v.node;v=v.node.prev.prev)parts.push(v.node);
+  const parts=[],trace=[];for(let v=end;v.node;v=v.node.prev.prev){parts.push(v.node);if(opts.trace)trace.unshift({k:v.node.k,toks:v.node.toks.map(x=>x[0]).join(' '),cum:+v.cost.toFixed(2),e:+v.node.gf[0][1].toFixed(2),w:+v.node.gf[1][1].toFixed(2),d:+v.node.gf[2][1].toFixed(2),rot:v.node.prev.o,tau:v.node.tau||null,t:moves[v.node.k].t});}
   const out=[],feats={},add=(key,x=1)=>feats[key]=(feats[key]||0)+x;let cur=I;
   for(const part of parts.reverse()){const grip=part.prev.o;for(const r of between(cur,grip))out.push({tok:r,t:moves[part.k].t,i:part.k});
     if(part.prev.rf)part.prev.rf.forEach(x=>add(x));part.f.forEach(x=>add(x));
-    for(const [a,ta,b,tb] of part.g){add('gyroPre',g1(a,ta));add('gyroPost',g1(b,tb));}
+    for(const [key,val] of part.gf)if(val)add(key,val);
     let g=grip;for(const [t,time] of part.toks){out.push({tok:t,t:time,i:part.k});g=senseTok(g,t).o;}cur=g;}
-  return {list:out,feats,cost:end.cost};}
+  return {list:out,feats,cost:end.cost,trace};}
+
 // back-to-back rotations become one, and two quarter turns of the same layer become a double
 function tidy(list,cfg){const out=[];let o=I;
   for(let i=0;i<list.length;){if('xyz'.includes(list[i].tok[0])){let j=i,g=I;while(j<list.length&&'xyz'.includes(list[j].tok[0]))g=rotO(g,list[j++].tok);
@@ -681,20 +730,25 @@ function squareUp(track){if(!track||!track.length)return track;
   return track.map(p=>{while(hi<track.length&&track[hi].t<=p.t+2500)add(hi++,1);while(track[lo].t<p.t-2500)add(lo++,-1);
     return {t:p.t,M:mm(axisAngle([0,1,0],-Math.atan2(sy,sx)/4),p.M)};});}
 // try the front being a quarter turn either way from what calibration claims; keep the cheapest story
-function solveGrip(moves,track,cfg,opts){const c={...DEFAULTS,...cfg},run=tr=>decode(moves,tr,cfg,{...opts,target:null});
-  if(!track||!track.length||!c.yawSearch)return {track,list:tidy(run(track).list,c)};
-  const sq=squareUp(track);let best=null;
-  for(const [turn,penalty,base] of [[0,0,track],[0,c.sqCost,sq],[1,c.yawCost,sq],[-1,c.yawCost,sq]]){
-    const R=axisAngle([0,1,0],turn*Math.PI/2),tr=turn?base.map(p=>({t:p.t,M:mm(R,p.M)})):base,r=run(tr);
-    if(r&&(!best||r.cost+penalty<best.cost))best={track:tr,list:r.list,cost:r.cost+penalty};}
-  return {track:best.track,list:tidy(best.list,c)};}
+function solveGrip(moves,track,cfg,opts){const c={...DEFAULTS,...cfg};
+  const run=(tr,lag)=>decode(moves,tr,{...cfg,lagMs:lag},{...opts,target:null});
+  if(!track||!track.length||!c.yawSearch)return {track,list:tidy(run(track,c.lagMs).list,c),lag:c.lagMs};
+  // the gyro and the cube clocks differ by an unknown, changing delay: keep the delay under which the story costs least
+  const lags=c.lagSearch?[...new Set([c.lagMs,...c.lagSearch])]:[c.lagMs];let best=null;
+  for(const lag of lags){const r=run(track,lag);if(!r)continue;const adj=r.cost+c.lagPen*Math.abs(lag-c.lagMs);if(!best||adj<best.adj)best={track,list:r.list,cost:r.cost,adj,lag};}
+  const lag=best.lag,sq=track._sq||(Object.defineProperty(track,'_sq',{value:squareUp(track),enumerable:false}),track._sq);
+  // try the front being a quarter turn either way from what calibration claims; keep the cheapest story
+  for(const [turn,penalty,base] of [[0,c.sqCost,sq],[1,c.yawCost,sq],[-1,c.yawCost,sq]]){
+    const R=axisAngle([0,1,0],turn*Math.PI/2),tr=turn?(base._v&&base._v[turn])||(base._v||Object.defineProperty(base,'_v',{value:{},enumerable:false}),base._v[turn]=base.map(p=>({t:p.t,M:mm(R,p.M)}))):base,r=run(tr,lag);
+    if(r&&r.cost+penalty<best.cost)best={track:tr,list:r.list,cost:r.cost+penalty,lag};}
+  return {track:best.track,list:tidy(best.list,c),lag:best.lag};}
 const interpret=(moves,track,cfg,opts)=>solveGrip(moves,track,cfg,opts).list;
 
 // ---- machine learning 1: averaged structured perceptron.
 // For each corrected solve, compare the features of what it guessed with those of the explanation that
 // spells your correction, and shift the weights toward yours. samples: {moves,gyro,home,axes,final,start,algs}
 // which weights each drill is allowed to change
-const PARTS={rotations:/^(r\||rp\||r0\||gyro)/,wide:/^([un]\|wide|m\|[urfdlb]\|)/,slices:/^([un]\|slice|m\|[MES]\|)/,doubles:/^([un]\|face|m\|[URFDLB]\|\*)/,f2l:/^(slot|alg\|F2L|[mr]\|[^|]+\|f2l)/,lastlayer:/^(alg\|(OLL|PLL|mine)|[mr]\|[^|]+\|ll)/};
+const PARTS={rotations:/^(r\||rp\||r0\||rt\||gyro)/,wide:/^([un]\|wide|wt\||m\|[urfdlb]\|)/,slices:/^([un]\|slice|m\|[MES]\|)/,doubles:/^([un]\|face|m\|[URFDLB]\|\*)/,f2l:/^(slot|alg\|F2L|[mr]\|[^|]+\|f2l)/,lastlayer:/^(alg\|(OLL|PLL|mine)|[mr]\|[^|]+\|ll)/};
 function train(samples,cfg,epochs=4,rate=.12,{init={},mask=null}={}){
   const data=samples.map(s=>{const o={start:s.drill?null:s.start,camStart:s.drill&&s.start?s.start.split(''):null,stage:s.stage,algs:s.algs,cam:s.cam};return {s,track:solveGrip(s.moves,gyroTrack(s.gyro,s.home,s.axes),cfg,o).track,o};});
   const errors=(set,w)=>set.reduce((a,d)=>a+distance(interpret(d.s.moves,d.track,cfg,{...d.o,w}),d.s.final),0);
@@ -855,7 +909,7 @@ function simulate(tokens,gap=500){let o=I,t=1000;const moves=[],gyro=[[0,...quat
  return {moves,gyro,home:quatFor(I)};}
 
 // ---- tuning: pick timing thresholds that best reproduce corrected solves
-const GRID={sliceMs:[30,45,60,80,100],doubleMs:[200,280,360,450],lagMs:[0,30,60,100,150],preMs:[80,120,160,220,300],wGyro:[1.5,2.5,3.5,5],wRot:[1,1.5,2],wWide:[.3,.6,1.2],wCam:[2,5,9]};
+const GRID={lagMs:[0,30,60,90,120,150,-30],wTime:[0,1,2,3],wGyro:[5,8,12],headMs:[50,90,130],tailMs:[20,40,70],wWide:[.3,.6,1.2],wRot:[1,1.5,2],wDwell:[1.5,3,5],doubleMs:[200,280,360,450],sliceMs:[30,45,60,80,100],wCam:[2,5,9]};
 function distance(a,b){return a.length+b.length-2*lcs(a,b).length;}
 function tune(samples,cfg){let cur={...DEFAULTS,...cfg};
   const cost=c=>samples.reduce((n,s)=>n+distance(interpret(s.moves,gyroTrack(s.gyro,s.home,s.axes),c,s.opts).map(x=>x.tok),s.final),0);
@@ -1193,11 +1247,11 @@ const drillWeights=()=>E.addWeights(Object.values(model.drillW||{}));
 function inWorker(body,message,done,fail){const src=$('engineSrc').textContent+';onmessage=e=>{const d=e.data;'+body+'};';
   const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),w=new Worker(url),end=()=>{w.terminate();URL.revokeObjectURL(url);};
   w.onmessage=e=>{end();done(e.data);};w.onerror=e=>{end();fail(e.message);};w.postMessage(message);}
-function learnNow(first){if(first&&reviewed().length%10===0)tuneNext=true;if(worker){again=true;return;}
+function learnNow(first){if(first&&(reviewed().length%10===0||[3,6].includes(reviewed().length)))tuneNext=true;if(worker){again=true;return;}
   const algs=E.parseUserAlgs(model.algs),samples=history().slice(-80).map(x=>({...x,algs}));
   const done=()=>{worker=false;if(again){again=false;learnNow(false);}};
   worker=true;status('Training…');
-  try{inWorker('let cfg=d.cfg;if(d.tune)cfg=Engine.tune(d.samples.slice(-20).map(s=>({...s,opts:{start:s.start,algs:s.algs,cam:s.cam}})),cfg);'+
+  try{inWorker('let cfg=d.cfg;if(d.tune)cfg=Engine.tune(d.samples.slice(-16).map(s=>({...s,opts:{start:s.start,algs:s.algs,cam:s.cam}})),cfg);'+
       'const training=d.samples.length>=5?Engine.train(d.samples,cfg,4,.12,{init:d.init}):null;postMessage({cfg,training,patterns:Engine.findPatterns(d.history)});',
     {samples,history:history(),cfg:model.cfg,init:drillWeights(),tune:tuneNext},
     async r=>{model.cfg=r.cfg;model.patterns=r.patterns.map(({yes,no,...p})=>p);

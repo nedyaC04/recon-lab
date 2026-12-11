@@ -59,6 +59,8 @@ Pick a preset or change any colour, including the cube stickers.
 
 ## Notes
 
+The recon engine reads the gyro continuously, not just at each turn: it finds when the cube was rotated, tells a wide move (rotates with the turn) from a separate rotation (happens between turns), and picks the best gyro delay for each solve. Tuning and training from your corrections adapt it to your cube and style.
+
 Accuracy depends on your cube, gyro calibration and solving consistency. Development numbers came from a simulator, not real cubes, so check each recon. Last layer grip changes are the weakest part, and the camera reads colours only.
 
 Everything is stored per browser and per address. Settings has Export backup, Copy diagnostics (counts and settings only) and Delete all data. The screenshots above were taken from a demo solve in a headless browser.
