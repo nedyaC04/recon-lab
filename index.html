@@ -252,6 +252,12 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 #fixlist input[type=checkbox]{width:16px;height:16px;border-radius:5px}
 #fixlist input[type=checkbox]::before{top:2px;left:4px;width:5px;height:8px;border:solid #fff;border-width:0 2px 2px 0;border-radius:0;background:none;box-shadow:none;transform:rotate(45deg);opacity:0}
 #fixlist input[type=checkbox]:checked::before{transform:rotate(45deg);opacity:1}
+#dllist{margin-top:8px;max-height:130px;overflow:auto;border:1px solid var(--edge);border-radius:12px;background:rgba(var(--wr),.45);padding:4px 6px}
+#dllist label{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px}
+#dllist label:hover{background:rgba(var(--wr),.65)}
+#dllist input[type=checkbox]{width:16px;height:16px;border-radius:5px}
+#dllist input[type=checkbox]::before{top:2px;left:4px;width:5px;height:8px;border:solid #fff;border-width:0 2px 2px 0;border-radius:0;background:none;box-shadow:none;transform:rotate(45deg);opacity:0}
+#dllist input[type=checkbox]:checked::before{transform:rotate(45deg);opacity:1}
 #fixui label.fl{display:grid;gap:4px;font-size:12px;color:var(--dim)}
 #fixRecon{min-height:54px;font:12px/1.45 var(--mono);padding:8px 10px;border-radius:12px}
 #fixNotes{width:100%;font:13px Nunito,system-ui,sans-serif;color:var(--ink);background:rgba(var(--wr),.6);border:1px solid var(--edge);border-radius:12px;padding:7px 10px}
@@ -334,7 +340,10 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <p>All data stays in this browser. No account or uploads.</p>
 <p>Decodes turns, gyro and camera with local learning. Check recons before relying on them.</p>
 <div class="row"><button id="bDiag">Copy diagnostics</button><button id="bResetAll">Delete all data</button></div><div id="diag" class="dim" role="status"></div></section>
-<section><h2>Backup</h2><div class="dim">Local browser storage only.</div><div class="row"><button id="bExport">Export backup</button><label class="btn imp" tabindex="0">Import<input type="file" id="fImport" accept=".json" hidden></label></div></section></div></main>
+<section><h2>Backup</h2><div class="dim">Local browser storage only.</div><div class="row"><button id="bExport">Export backup</button><label class="btn imp" tabindex="0">Import<input type="file" id="fImport" accept=".json" hidden></label></div></section>
+<section id="dlcard"><h2>Solve data</h2><div class="dim">Pick solves and download their data as one file.</div>
+<div id="dllist" role="group" aria-label="Solves to download"></div>
+<div class="row"><button type="button" id="bDlRev">Select reviewed</button><button type="button" id="bDlNone">Clear</button><button type="button" class="pri" id="bDl" disabled>Download</button></div></section></div></main>
 <script id="engineSrc">
 const Engine = (() => {
 const F = 'URFDLB';
@@ -1602,6 +1611,22 @@ $('bFixAll').onclick=()=>{fixSel=new Set(solves.map(s=>s.id));renderFixtureUI();
 $('bFixNone').onclick=()=>{fixSel.clear();renderFixtureUI();};
 $('bFixSave').onclick=exportFixtures;
 
+
+// ---- solve data: download the chosen solves as one file
+let dlSel=new Set();
+function renderDlUI(){const el=$('dllist');if(!el)return;const r=solves.filter(s=>!s.demo).reverse();
+  el.innerHTML=r.length?r.map((s,i)=>'<label><input type="checkbox" data-id="'+s.id+'"'+(dlSel.has(s.id)?' checked':'')+'><span>#'+(r.length-i)+' · '+(s.dnf?'DNF':fmt(s.time))+'</span><span class="dim" style="margin-left:auto">'+(s.final?(s.perfect?'✓':'edited'):'unreviewed')+'</span></label>').join(''):'<div class="dim" style="padding:6px">No solves yet.</div>';
+  dlSel=new Set([...dlSel].filter(id=>r.some(s=>s.id===id)));
+  const n=dlSel.size;$('bDl').disabled=!n;$('bDl').textContent=n?'Download '+n:'Download';}
+$('dllist').onchange=e=>{const id=+e.target.dataset.id;if(!Number.isFinite(id))return;e.target.checked?dlSel.add(id):dlSel.delete(id);renderDlUI();};
+$('bDlRev').onclick=()=>{dlSel=new Set(solves.filter(s=>s.final&&!s.demo).map(s=>s.id));renderDlUI();};
+$('bDlNone').onclick=()=>{dlSel.clear();renderDlUI();};
+$('bDl').onclick=()=>{const chosen=solves.filter(s=>dlSel.has(s.id));if(!chosen.length)return;
+  const day=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({app:APP_VERSION,exported:new Date().toISOString(),cfg:model.cfg,w:model.w,solves:chosen})],{type:'application/json'}));
+  a.download='reconlab-solves-'+day+'-'+chosen.length+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('Downloaded '+chosen.length+' solve'+(chosen.length>1?'s':''));flashBtn($('bDl'),'Downloaded ✓');};
+
 // ---- hosting: version, warnings, error log, diagnostics
 const APP_VERSION='1.0.0',errorLog=[];let warned=false;
 $('ver').textContent='Recon Lab '+APP_VERSION;
@@ -1824,7 +1849,7 @@ const cache=new Map();
 function info(s){const l=s.final||s.auto,key=l.map(x=>x.tok).join();let c=cache.get(s.id);if(c?.key===key)return c;
   const st=E.stages(s.start.split(''),l),splits={};let prev=0;for(const m of st.marks){const t=l[m.end].t;const n=m.to-m.from;['cross','F2L 1','F2L 2','F2L 3','F2L 4','OLL','PLL'].slice(m.from,m.to).forEach(k=>splits[k]=(t-prev)/n);prev=t;}
   c={key,splits,stm:E.metrics(l.map(x=>x.tok)).stm};cache.set(s.id,c);return c;}
-function refresh(){const real=solves.filter(s=>!s.demo),t=real.map(s=>s.dnf?Infinity:s.time),ok=real.filter(s=>!s.dnf);
+function refresh(){try{renderDlUI();}catch(e){}const real=solves.filter(s=>!s.demo),t=real.map(s=>s.dnf?Infinity:s.time),ok=real.filter(s=>!s.dnf);
   const mean=f=>ok.length?ok.reduce((a,s)=>a+f(s),0)/ok.length:null;
   let h='<tr><th></th><th>Current</th><th>Best</th></tr><tr><td>Single</td><td>'+fmt(t.at(-1))+'</td><td>'+fmt(t.length?Math.min(...t):null)+'</td></tr>';
   for(const n of [5,12,100,1000].filter(n=>n<=12||t.length>=n)){const [c,b]=rolling(t,n);h+='<tr><td>ao'+n+'</td><td>'+fmt(c)+'</td><td>'+fmt(b)+'</td></tr>';}
