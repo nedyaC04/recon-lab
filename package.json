@@ -1,0 +1,9 @@
+{
+  "name": "recon-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Recon Lab smart-cube reconstruction app and local real-solve benchmark",
+  "scripts": {
+    "bench:real": "node scripts/bench-real.mjs"
+  }
+}

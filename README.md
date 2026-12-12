@@ -27,7 +27,7 @@ Copy a recon as a Discord message with full stats, or as plain text.
 
 ## Training drills
 
-Short sequences with known moves teach each part of the decoder on its own: rotations, wide moves, slices, double turns, F2L and last layer.
+Short sequences with known moves teach each part of the decoder on its own: rotations, wide moves, slices and F2L.
 
 <p align="center"><img src="docs/train.webp" alt="The training drills page" width="92%"></p>
 
