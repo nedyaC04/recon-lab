@@ -260,7 +260,7 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <div><section><h2>Stats</h2><table id="stats"></table></section><section id="solvesCard"><h2>Solves</h2><div id="list"></div></section></div>
 <div class="mainc">
 <section id="stage"><div id="scr"></div><div id="guide" role="status"></div><div id="timer">0.00</div><div id="state" class="c dim">Connect a cube or run a demo</div>
-<div id="livehome-solve"><div id="camdock" hidden><canvas id="cammini" width="480" height="360"></canvas><div id="camfps" class="dim"></div></div><div id="livebox" class="c"><canvas id="live" width="380" height="350" hidden></canvas><div id="gyroline" class="dim"></div></div></div>
+<div id="livehome-solve"><div id="camdock" hidden><canvas id="cammini" width="480" height="360"></canvas></div><div id="livebox" class="c"><canvas id="live" width="380" height="350" hidden></canvas><div id="gyroline" class="dim"></div></div></div>
 <div class="row mid"><button id="bCal">Reset gyro</button></div></section>
 <section id="recon" class="empty"><div id="reconempty"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M60 12 100 34v46L60 102 20 80V34z" fill="rgba(var(--wr),.55)"/><path d="M20 34 60 56l40-22M60 56v46" /><path d="M40 23l40 22M80 23 40 45" opacity=".35" stroke-dasharray="2 6"/></g></svg><b>No solve selected</b><p>Select a solve or finish one on your cube.</p><button class="pri" id="bEmptyDemo">Try a demo solve</button></div><div class="rhead"><h2 id="title">Recon</h2><div id="meta" class="dim"></div></div>
 <div class="rgrid">
@@ -291,7 +291,7 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <main id="p-settings" class="two" hidden>
 <div><section><h2>Camera</h2><div class="dim">Reads cube colours locally for rotations. Nothing is saved.</div>
 <div class="row"><button id="bCam">Start camera</button><button id="bCamCal" hidden>Calibrate colours</button></div>
-<div id="campanel" hidden><canvas id="camview" width="640" height="480"></canvas><div id="bars"></div><div id="cammsg" class="dim"></div>
+<div id="campanel" hidden><canvas id="camview" width="640" height="480"></canvas><div id="camfps" class="dim"></div><div id="bars"></div><div id="cammsg" class="dim"></div>
 <div class="row" id="calrow" hidden><button class="pri" id="bCalTake">Capture</button><button id="bCalStop">Cancel</button></div>
 <div class="row"><label for="camdev">Camera</label><select id="camdev"></select></div>
 <div class="row"><label for="camwhere">It sits</label><select id="camwhere"><option value="facing">in front, facing me</option><option value="facing-left">front left</option><option value="left">on my left</option><option value="behind-left">behind left</option><option value="behind">behind me</option><option value="behind-right">behind right</option><option value="right">on my right</option><option value="facing-right">front right</option></select><button id="bCamFind">Detect position</button></div>
@@ -1156,17 +1156,16 @@ function drawPreview(){if(!camOn||vid.readyState<2||!vid.videoWidth)return;const
   if(onSet&&!cal)paint($('camview'),640,480);else if(onSet){const v=$('camview').getContext('2d');v.save();if(c.mirror){v.translate(640,0);v.scale(-1,1);}v.filter='brightness('+c.bright+')';v.drawImage(vid,...crop(),0,0,640,480);v.restore();if(cal.i){v.lineWidth=3;v.strokeStyle='#fff';v.strokeRect(256,176,128,128);}}
   if(onSolve)paint($('cammini'),480,360);
   fpsN++;const t=performance.now();if(t-fpsT>1000){fpsShow=Math.round(fpsN*1000/(t-fpsT));fpsN=0;fpsT=t;const st=vid.srcObject&&vid.srcObject.getVideoTracks()[0]&&vid.srcObject.getVideoTracks()[0].getSettings();
-    $('camfps').textContent=fpsShow+' fps'+(st&&st.frameRate?' (camera sends '+Math.round(st.frameRate)+')':'')+(fpsShow<50?'. Your camera or virtual camera is not sending 60, check its output setting.':'');}}
+    $('camfps').textContent=fpsShow+' fps';}}
 function startDraw(){const tok=++drawTok;const loop=()=>{if(tok!==drawTok||!camOn)return;drawPreview();vid.requestVideoFrameCallback?vid.requestVideoFrameCallback(loop):requestAnimationFrame(loop);};loop();}
 function camTick(){if(!camOn||vid.readyState<2||!vid.videoWidth)return;const c=camCfg(),v=$('camview').getContext('2d'),visible=!$('p-settings').hidden;
   if(bigMove())lookNow();
-  if(!cal&&Date.now()>lookUntil){if(visible){$('cammsg').textContent=c.colors?'Waiting for a big movement':'Waiting for a big movement. Calibrating colours helps.';}return;}
+  if(!cal&&Date.now()>lookUntil){return;}
   const px=grab();
   if(cal){lastShare=null;$('bars').innerHTML='';return;}
   const s=E.findCube(px,160,120,c.colors,c.bg,lastBox);lastShare=s;
   if(s.box&&s.conf>.2){lastBox=s.box;missed=0;}else if(++missed>10)lastBox=null;
   $('bars').innerHTML=s.part.map((p,i)=>'<i style="width:'+(s.conf>.2?100*p:0)+'%;background:'+COL[E.F[i]]+'"></i>').join('');
-  $('cammsg').textContent=s.conf>.2?'Cube found':'Looking for the cube. Zoom so it fills a good part of the picture.';
   const now=Date.now();if(s.conf>.2){shares.push({at:now,part:s.part});}while(shares.length&&now-shares[0].at>1000)shares.shift();
   const frame=[now-clockOffset-100,...s.part.map(p=>+p.toFixed(3)),+(s.conf>.2?s.conf:0).toFixed(2)]; // about 100ms camera delay
   camBuf.push(frame);while(camBuf.length&&frame[0]-camBuf[0][0]>3000)camBuf.shift();if(rec)rec.cam.push(frame);if(rep_)rep_.cam.push(frame);}
