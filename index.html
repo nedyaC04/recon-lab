@@ -218,7 +218,7 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
  main#p-train>div{display:block}
  #p-settings{max-width:none;columns:3 360px;column-gap:16px}
  main#p-solve{max-width:none;height:calc(100vh - var(--hh,92px));box-sizing:border-box;overflow:hidden;grid-template-columns:minmax(250px,18vw) minmax(0,1fr) minmax(290px,21vw)}
- main#p-solve>div{min-height:0;overflow:auto;scrollbar-width:thin;padding:8px 26px 34px;margin:-8px -26px -34px}
+ main#p-solve>div{min-height:0;overflow:auto;padding:8px 26px 34px;margin:-8px -26px -34px}
  main#p-solve>.mainc{overflow:auto}
  main#p-solve>div>section:last-child{flex:none}
  main#p-solve>div:first-child>#solvesCard{flex:0 1 auto}
@@ -238,10 +238,13 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
  main#p-solve #scr{font-size:15px;line-height:1.6;padding:6px 14px}
 }
 
-/* quiet scrollbars */
-*{scrollbar-width:thin;scrollbar-color:rgba(var(--sh),.22) transparent}
-::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(var(--sh),.2);border-radius:99px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-thumb:hover{background:rgba(var(--sh),.38);background-clip:content-box;border:2px solid transparent}
+/* sleek scrollbars: slim floating pill */
+*{scrollbar-width:thin;scrollbar-color:rgba(var(--sh),.28) transparent}
+@supports selector(::-webkit-scrollbar){*{scrollbar-width:auto;scrollbar-color:auto}
+::-webkit-scrollbar{width:12px;height:12px;background:transparent}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(var(--sh),.22);border-radius:99px;border:4px solid transparent;background-clip:content-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background:rgba(var(--sh),.5);background-clip:content-box;border:3px solid transparent}::-webkit-scrollbar-thumb:active{background:rgba(var(--sh),.65);background-clip:content-box}
+::-webkit-scrollbar-button{display:none;width:0;height:0}}
 #reconempty{display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:28px 18px;min-height:260px}
 #reconempty svg{width:120px;height:120px;color:var(--dim);opacity:.75}#reconempty b{font:700 17px var(--head)}#reconempty p{margin:0;max-width:340px;color:var(--dim)}
 #recon.empty #reconempty{display:flex;flex:1}#recon.empty .rgrid,#recon.empty .rhead,#recon.empty #review{display:none}
