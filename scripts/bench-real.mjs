@@ -55,14 +55,14 @@ function main() {
   const { dir, verbose } = parseArgs(process.argv.slice(2));
   if (!fs.existsSync(dir)) {
     console.log(`No fixtures directory found at ${path.relative(root, dir) || dir}.`);
-    console.log('Export verified solves from the Solve Replay UI ("Export Benchmark Fixtures") to populate it.');
+    console.log('Download solves from Settings, Download solve data, to populate it.');
     return;
   }
 
   const files = fs.readdirSync(dir).filter(f => f.toLowerCase().endsWith('.json')).sort();
   if (!files.length) {
     console.log(`No .json fixtures found in ${path.relative(root, dir) || dir}.`);
-    console.log('Export solves from the Solve Replay UI ("Export Benchmark Fixtures") and fill in verifiedRecon.');
+    console.log('Download solves from Settings, Download solve data, and fill in verifiedRecon.');
     return;
   }
 

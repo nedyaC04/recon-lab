@@ -244,23 +244,12 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 @keyframes nudge{50%{transform:scale(1.035);box-shadow:0 16px 36px -10px rgba(var(--sh),.8),inset 0 1px 0 var(--hi)}}
 @media(prefers-reduced-motion:reduce){#guide.alert{animation:none}}
 @media(min-width:1201px){main#p-solve>div:first-child{overflow:hidden}main#p-solve #solvesCard{min-height:0}main#p-solve #list{max-height:none;min-height:0}}
-#fixui{margin-top:8px;padding:12px;border-radius:16px;background:rgba(var(--wr),.48);border:1px solid var(--edge);display:grid;gap:8px;text-align:left}
-#fixui .row{margin-top:2px}#fixui .row button{padding:5px 10px;font-size:12px}
-#fixlist{max-height:130px;overflow:auto;border:1px solid var(--edge);border-radius:12px;background:rgba(var(--wr),.45);padding:4px 6px}
+#fixlist{margin-top:8px;max-height:150px;overflow:auto;border:1px solid var(--edge);border-radius:12px;background:rgba(var(--wr),.45);padding:4px 6px}
 #fixlist label{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px}
 #fixlist label:hover{background:rgba(var(--wr),.65)}
 #fixlist input[type=checkbox]{width:16px;height:16px;border-radius:5px}
 #fixlist input[type=checkbox]::before{top:2px;left:4px;width:5px;height:8px;border:solid #fff;border-width:0 2px 2px 0;border-radius:0;background:none;box-shadow:none;transform:rotate(45deg);opacity:0}
 #fixlist input[type=checkbox]:checked::before{transform:rotate(45deg);opacity:1}
-#dllist{margin-top:8px;max-height:130px;overflow:auto;border:1px solid var(--edge);border-radius:12px;background:rgba(var(--wr),.45);padding:4px 6px}
-#dllist label{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px}
-#dllist label:hover{background:rgba(var(--wr),.65)}
-#dllist input[type=checkbox]{width:16px;height:16px;border-radius:5px}
-#dllist input[type=checkbox]::before{top:2px;left:4px;width:5px;height:8px;border:solid #fff;border-width:0 2px 2px 0;border-radius:0;background:none;box-shadow:none;transform:rotate(45deg);opacity:0}
-#dllist input[type=checkbox]:checked::before{transform:rotate(45deg);opacity:1}
-#fixui label.fl{display:grid;gap:4px;font-size:12px;color:var(--dim)}
-#fixRecon{min-height:54px;font:12px/1.45 var(--mono);padding:8px 10px;border-radius:12px}
-#fixNotes{width:100%;font:13px Nunito,system-ui,sans-serif;color:var(--ink);background:rgba(var(--wr),.6);border:1px solid var(--edge);border-radius:12px;padding:7px 10px}
 #fixmsg{font-size:12px;min-height:16px;text-align:center}
 </style></head><body><div id="bgLayer" aria-hidden="true"></div>
 <noscript><p style="padding:24px;font:16px system-ui">Recon Lab needs JavaScript.</p></noscript>
@@ -281,15 +270,7 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <div id="share" hidden><div class="grid"><button class="pri" id="bDiscord">Copy for Discord</button><button id="bPlain">Copy text</button><button id="bGif">Make GIF</button></div><div class="tools"><span class="dim">GIF speed</span><div class="seg" id="gifSeg" role="group" aria-label="GIF speed"><span class="segpill" aria-hidden="true"></span><button data-v="1" aria-pressed="false">Real</button><button data-v="2" aria-pressed="true">Faster</button></div></div><select id="gifSpeed" aria-label="GIF speed" hidden><option value="1">Real speed</option><option value="2" selected>Faster</option></select>
 <div id="sharemsg" class="dim" role="status"></div><div id="gifbox" hidden></div>
 <details class="pv"><summary>Preview message</summary><textarea id="sharetext" readonly></textarea></details>
-<details class="pv" id="fixbox"><summary>Export Benchmark Fixtures</summary><div id="fixui">
-<div class="dim">Exports anonymized JSON to <code>fixtures/real-solves/</code>.</div>
-<div class="row"><button type="button" id="bFixCur">Current</button><button type="button" id="bFixRev">Reviewed</button><button type="button" id="bFixAll">All</button><button type="button" id="bFixNone">None</button></div>
-<div id="fixlist" role="group" aria-label="Solves to export"></div>
-<label class="fl">Verified recon (optional)<textarea id="fixRecon" rows="2" spellcheck="false" placeholder="R U R' U' ..."></textarea></label>
-<label class="fl">Notes (optional)<input type="text" id="fixNotes" placeholder="Cube, grip, lighting..."></label>
-<div class="row mid"><button type="button" class="pri" id="bFixSave">Export Benchmark Fixtures</button></div>
-<div id="fixmsg" class="dim" role="status"></div>
-</div></details></div></div>
+</div></div>
 <div id="edit" hidden><div id="scrline" class="dim"></div><div id="rows"></div><div id="check"></div>
 <div class="dim hint">Click a move to jump there. Type to edit.</div>
 <div class="row"><button class="pri" id="bSubmit">Submit correction</button><button id="bGood">Recon is perfect</button></div>
@@ -341,9 +322,10 @@ details.pv[open] summary::before{transform:rotate(45deg)}@media(hover:hover){det
 <p>Decodes turns, gyro and camera with local learning. Check recons before relying on them.</p>
 <div class="row"><button id="bDiag">Copy diagnostics</button><button id="bResetAll">Delete all data</button></div><div id="diag" class="dim" role="status"></div></section>
 <section><h2>Backup</h2><div class="dim">Local browser storage only.</div><div class="row"><button id="bExport">Export backup</button><label class="btn imp" tabindex="0">Import<input type="file" id="fImport" accept=".json" hidden></label></div></section>
-<section id="dlcard"><h2>Solve data</h2><div class="dim">Pick solves and download their data as one file.</div>
-<div id="dllist" role="group" aria-label="Solves to download"></div>
-<div class="row"><button type="button" id="bDlRev">Select reviewed</button><button type="button" id="bDlNone">Clear</button><button type="button" class="pri" id="bDl" disabled>Download</button></div></section></div></main>
+<section id="fixcard"><h2>Download solve data</h2><div class="dim">Pick solves and download their data.</div>
+<div id="fixlist" role="group" aria-label="Solves to download"></div>
+<div class="row"><button type="button" id="bFixRev">Select reviewed</button><button type="button" id="bFixNone">Clear</button><button type="button" class="pri" id="bFixSave" disabled>Download</button></div>
+<div id="fixmsg" class="dim" role="status"></div></section></div></main>
 <script id="engineSrc">
 const Engine = (() => {
 const F = 'URFDLB';
@@ -1305,7 +1287,6 @@ function select(s){playing=false;anim=null;sel=s;$('recon').classList.toggle('em
   $('title').textContent=(s.demo?'Demo solve ':'Solve ')+(s.dnf?'DNF':fmt(s.time));
   $('meta').textContent=m.stm+' moves, '+(sec?(m.stm/sec).toFixed(2):'0')+' TPS';
   $('scrline').textContent=s.scramble&&s.scramble.length?'Scramble: '+s.scramble.join(' '):'';
-  fixSel=new Set([s.id]);$('fixRecon').value=s.final?s.final.map(x=>x.tok).join(' '):'';$('fixmsg').textContent='';
   fill(text(s,list));renderFixtureUI();renderList();segSet($('gifSpeed').value);}
 function checkText(){if(!sel)return;const {tokens,bad}=E.parseAlg(draftText()),c=$('check');
   if(bad.length){c.className='bad';c.textContent='Not valid notation: '+bad.join(' ');return null;}
@@ -1551,8 +1532,9 @@ async function makeGif(){if(!sel||!states.length)return;playing=false;anim=null;
   btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent='Make GIF';toast('GIF ready, '+(bytes.length/1048576).toFixed(1)+' MB');}
 $('bDiscord').onclick=()=>copyShare(true);$('bPlain').onclick=()=>copyShare(false);$('bGif').onclick=makeGif;
 let fixSel=new Set();
-function renderFixtureUI(){const el=$('fixlist');if(!el)return;const r=solves.slice().reverse();
-  el.innerHTML=r.map((s,i)=>'<label><input type="checkbox" data-id="'+s.id+'"'+(fixSel.has(s.id)?' checked':'')+'><span>#'+(r.length-i)+' · '+(s.dnf?'DNF':fmt(s.time))+(s.demo?' (demo)':'')+'</span><span class="dim" style="margin-left:auto">'+(s.final?(s.perfect?'✓':'edited'):'unreviewed')+'</span></label>').join('');}
+function renderFixtureUI(){const el=$('fixlist');if(!el)return;const r=solves.filter(s=>!s.demo).reverse();
+  el.innerHTML=r.length?r.map((s,i)=>'<label><input type="checkbox" data-id="'+s.id+'"'+(fixSel.has(s.id)?' checked':'')+'><span>#'+(r.length-i)+' · '+(s.dnf?'DNF':fmt(s.time))+'</span><span class="dim" style="margin-left:auto">'+(s.final?(s.perfect?'✓':'edited'):'unreviewed')+'</span></label>').join(''):'<div class="dim" style="padding:6px">No solves yet.</div>';
+  fixSel=new Set([...fixSel].filter(id=>r.some(s=>s.id===id)));const n=fixSel.size,b=$('bFixSave');if(b&&!b.classList.contains('did')){b.disabled=!n;b.textContent=n?'Download '+n:'Download';b.dataset.origLabel=b.textContent;}}
 function buildFixture(s,idx,verifiedRecon,notes){
   return {
     schemaVersion:1,
@@ -1587,45 +1569,20 @@ function downloadJson(name,obj){const a=document.createElement('a');a.href=URL.c
 async function exportFixtures(){
   const picked=solves.filter(s=>fixSel.has(s.id));
   if(!picked.length){$('fixmsg').className='bad';$('fixmsg').textContent='Select at least one solve.';toast('Select at least one solve','bad');return;}
-  const editRecon=$('fixRecon').value.trim(),notes=$('fixNotes').value.trim(),msg=$('fixmsg'),btn=$('bFixSave');
+  const editRecon='',notes='',msg=$('fixmsg'),btn=$('bFixSave');
   const reconFor=s=>(sel&&s.id===sel.id&&editRecon)?editRecon:(s.final?s.final.map(x=>x.tok).join(' '):'');
   const writeOne=(idx,s)=>({name:'solve-'+String(idx).padStart(3,'0')+'.json',data:buildFixture(s,idx,reconFor(s),notes)});
   btn.disabled=true;btn.setAttribute('aria-busy','true');
   try{
-    if(typeof window.showDirectoryPicker==='function'){
-      try{const pickedDir=await window.showDirectoryPicker({id:'reconlab-fixtures',mode:'readwrite'});
-        const targetDir=await resolveFixturesDir(pickedDir);let idx=await nextFixtureNumber(targetDir);
-        for(const s of picked){const {name,data}=writeOne(idx++,s);const fh=await targetDir.getFileHandle(name,{create:true});const wr=await fh.createWritable();await wr.write(JSON.stringify(data,null,2)+'\n');await wr.close();}
-        msg.className='ok';msg.textContent='Saved '+picked.length+' fixture'+(picked.length>1?'s':'')+' to fixtures/real-solves/.';
-        toast('Saved '+picked.length+' fixture'+(picked.length>1?'s':''));flashBtn(btn,'Saved ✓');return;}
-      catch(e){if(e&&e.name==='AbortError'){msg.className='dim';msg.textContent='Export cancelled.';return;}}}
     let idx=1;
     for(let i=0;i<picked.length;i++){const {name,data}=writeOne(idx++,picked[i]);if(i)await new Promise(r=>setTimeout(r,150));downloadJson(name,data);}
     msg.className='ok';msg.textContent='Downloaded '+picked.length+' fixture JSON file'+(picked.length>1?'s':'')+' (save into fixtures/real-solves/).';
     toast('Downloaded '+picked.length+' fixture'+(picked.length>1?'s':''));flashBtn(btn,'Downloaded ✓');
   }finally{btn.disabled=false;btn.removeAttribute('aria-busy');}}
-$('fixlist').onchange=e=>{const id=+e.target.dataset.id;if(!Number.isFinite(id))return;if(e.target.checked)fixSel.add(id);else fixSel.delete(id);};
-$('bFixCur').onclick=()=>{fixSel=sel?new Set([sel.id]):new Set();renderFixtureUI();};
+$('fixlist').onchange=e=>{const id=+e.target.dataset.id;if(!Number.isFinite(id))return;if(e.target.checked)fixSel.add(id);else fixSel.delete(id);renderFixtureUI();};
 $('bFixRev').onclick=()=>{fixSel=new Set(solves.filter(s=>s.final&&!s.demo).map(s=>s.id));renderFixtureUI();};
-$('bFixAll').onclick=()=>{fixSel=new Set(solves.map(s=>s.id));renderFixtureUI();};
 $('bFixNone').onclick=()=>{fixSel.clear();renderFixtureUI();};
 $('bFixSave').onclick=exportFixtures;
-
-
-// ---- solve data: download the chosen solves as one file
-let dlSel=new Set();
-function renderDlUI(){const el=$('dllist');if(!el)return;const r=solves.filter(s=>!s.demo).reverse();
-  el.innerHTML=r.length?r.map((s,i)=>'<label><input type="checkbox" data-id="'+s.id+'"'+(dlSel.has(s.id)?' checked':'')+'><span>#'+(r.length-i)+' · '+(s.dnf?'DNF':fmt(s.time))+'</span><span class="dim" style="margin-left:auto">'+(s.final?(s.perfect?'✓':'edited'):'unreviewed')+'</span></label>').join(''):'<div class="dim" style="padding:6px">No solves yet.</div>';
-  dlSel=new Set([...dlSel].filter(id=>r.some(s=>s.id===id)));
-  const n=dlSel.size;$('bDl').disabled=!n;$('bDl').textContent=n?'Download '+n:'Download';}
-$('dllist').onchange=e=>{const id=+e.target.dataset.id;if(!Number.isFinite(id))return;e.target.checked?dlSel.add(id):dlSel.delete(id);renderDlUI();};
-$('bDlRev').onclick=()=>{dlSel=new Set(solves.filter(s=>s.final&&!s.demo).map(s=>s.id));renderDlUI();};
-$('bDlNone').onclick=()=>{dlSel.clear();renderDlUI();};
-$('bDl').onclick=()=>{const chosen=solves.filter(s=>dlSel.has(s.id));if(!chosen.length)return;
-  const day=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({app:APP_VERSION,exported:new Date().toISOString(),cfg:model.cfg,w:model.w,solves:chosen})],{type:'application/json'}));
-  a.download='reconlab-solves-'+day+'-'+chosen.length+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  toast('Downloaded '+chosen.length+' solve'+(chosen.length>1?'s':''));flashBtn($('bDl'),'Downloaded ✓');};
 
 // ---- hosting: version, warnings, error log, diagnostics
 const APP_VERSION='1.0.0',errorLog=[];let warned=false;
@@ -1849,7 +1806,7 @@ const cache=new Map();
 function info(s){const l=s.final||s.auto,key=l.map(x=>x.tok).join();let c=cache.get(s.id);if(c?.key===key)return c;
   const st=E.stages(s.start.split(''),l),splits={};let prev=0;for(const m of st.marks){const t=l[m.end].t;const n=m.to-m.from;['cross','F2L 1','F2L 2','F2L 3','F2L 4','OLL','PLL'].slice(m.from,m.to).forEach(k=>splits[k]=(t-prev)/n);prev=t;}
   c={key,splits,stm:E.metrics(l.map(x=>x.tok)).stm};cache.set(s.id,c);return c;}
-function refresh(){try{renderDlUI();}catch(e){}const real=solves.filter(s=>!s.demo),t=real.map(s=>s.dnf?Infinity:s.time),ok=real.filter(s=>!s.dnf);
+function refresh(){try{renderFixtureUI();}catch(e){}const real=solves.filter(s=>!s.demo),t=real.map(s=>s.dnf?Infinity:s.time),ok=real.filter(s=>!s.dnf);
   const mean=f=>ok.length?ok.reduce((a,s)=>a+f(s),0)/ok.length:null;
   let h='<tr><th></th><th>Current</th><th>Best</th></tr><tr><td>Single</td><td>'+fmt(t.at(-1))+'</td><td>'+fmt(t.length?Math.min(...t):null)+'</td></tr>';
   for(const n of [5,12,100,1000].filter(n=>n<=12||t.length>=n)){const [c,b]=rolling(t,n);h+='<tr><td>ao'+n+'</td><td>'+fmt(c)+'</td><td>'+fmt(b)+'</td></tr>';}
